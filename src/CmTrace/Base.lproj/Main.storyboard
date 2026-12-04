@@ -557,7 +557,7 @@
         <!--Table View View Controller-->
         <scene sceneID="kQY-Us-XCc">
             <objects>
-                <viewController id="yKG-Uc-8MV" customClass="TableViewViewController" customModule="CmTrace" customModuleProvider="target" sceneMemberID="viewController">
+                <viewController id="yKG-Uc-8MV" customClass="TableViewController" customModule="CmTrace" customModuleProvider="target" sceneMemberID="viewController">
                     <view key="view" id="OjV-1T-Z9D">
                         <rect key="frame" x="0.0" y="0.0" width="944" height="254"/>
                         <autoresizingMask key="autoresizingMask"/>

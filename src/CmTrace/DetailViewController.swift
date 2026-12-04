@@ -15,11 +15,6 @@ class DetailViewController: NSViewController {
     @IBOutlet weak var severityLabel: NSTextField!
     @objc dynamic var logLevel:String = ""
     
-    override func viewDidLoad() {
-        super.viewDidLoad()
-    }
-    
-    
     public func displayLogItem(_ item: LogItem) {
         self.representedObject = item
         setSeverity(item.logLevel)

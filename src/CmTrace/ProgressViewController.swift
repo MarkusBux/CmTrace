@@ -24,9 +24,4 @@ class ProgressViewController: NSViewController {
             progress.doubleValue = Double(processedFileCount)
         }
     }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        // Do view setup here.
-    }
 }

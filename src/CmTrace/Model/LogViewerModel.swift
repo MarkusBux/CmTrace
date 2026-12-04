@@ -22,6 +22,31 @@ nonisolated enum FileLoadResult: Sendable, Hashable {
     case failed(String)
 }
 
+extension FileLoadResult {
+    /// `true` unless the file was loaded
+    var isIssue: Bool {
+        if case .loaded = self { return false }
+        return true
+    }
+
+    /// A human readable description of why the file could not be loaded, `nil` if it was loaded
+    var issueDescription: String? {
+        switch self {
+        case .loaded: nil
+        case .noContent: LogFileLoaderError.noContent.localizedDescription
+        case .unsupportedFormat: LogFileLoaderError.unsupportedFormat.localizedDescription
+        case .failed(let message): message
+        }
+    }
+}
+
+/// A file that could not be loaded, as listed in the load issue banner
+nonisolated struct LoadIssue: Identifiable, Hashable, Sendable {
+    let url: URL
+    let description: String
+    var id: URL { url }
+}
+
 /// Progress of a running `load(_:)`
 nonisolated struct LoadProgress: Sendable, Hashable {
     var processed: Int
@@ -199,6 +224,40 @@ final class LogViewerModel {
         return items
     }
 
+    // MARK: - Window texts
+    /// `true` if search text, tokens or a time range reduce the displayed entries
+    var isFiltered: Bool {
+        !searchText.trimmingCharacters(in: .whitespaces).isEmpty || !tokens.isEmpty || timeRange != nil
+    }
+
+    /// Text for the window subtitle, e.g. `File: a.log (1,234 entries) (Filtered: 12)`. Empty while nothing is loaded.
+    var subtitle: String {
+        guard let first = loadedFiles.first else { return "" }
+        var text = loadedFiles.count == 1
+            ? "File: \(first.lastPathComponent) (\(totalEntriesCount.formatted(.number)) entries)"
+            : "\(loadedFiles.count) files loaded (\(totalEntriesCount.formatted(.number)) entries)"
+        if isFiltered {
+            text += " (Filtered: \(visibleEntries.count.formatted(.number)))"
+        }
+        return text
+    }
+
+    /// The files of the last load that did not yield entries, in load order
+    var loadIssues: [LoadIssue] {
+        loadedFiles.compactMap { url in
+            fileResults[url]?.issueDescription.map { LoadIssue(url: url, description: $0) }
+        }
+    }
+
+    /// Summary for the load issue banner, e.g. `2 of 5 files contain no log data`. `nil` if all files were loaded.
+    var loadIssueSummary: String? {
+        let issues = loadIssues
+        guard !issues.isEmpty else { return nil }
+        let total = loadedFiles.count
+        if issues.count == 1 && total == 1 { return "The file could not be loaded" }
+        return "\(issues.count) of \(total) files could not be loaded"
+    }
+
     // MARK: - Rotated files
     /// For every `X.log` the existing sibling `X.lo_` and vice versa, unless it is already part of `urls`.
     nonisolated func relatedRotatedFiles(for urls: [URL]) -> [URL] {
@@ -279,9 +338,77 @@ final class LogViewerModel {
         visibleEntries = Self.filter(sortedEntries, searchText: searchText, tokens: tokens, timeRange: timeRange)
     }
 
-    /// Sorts by the given comparators; ties keep the load order
+    /// Sorts by the given comparators; ties keep the load order.
+    ///
+    /// Comparators on the known sort keys of `LogItem` take a fast path: the keys are extracted once into plain
+    /// numbers (strings are ranked by sorting their distinct values only) and an index array is sorted.
+    /// This is an order of magnitude faster than `sorted(using:)` with key path comparators for several hundred
+    /// thousand entries. Any other comparator falls back to `sorted(using:)`.
     nonisolated static func sort(_ items: [LogItem], by order: [KeyPathComparator<LogItem>]) -> [LogItem] {
-        items.sorted(using: order + [KeyPathComparator(\.id)])
+        if let sorted = fastSort(items, by: order) { return sorted }
+        return items.sorted(using: order + [KeyPathComparator(\.id)])
+    }
+
+    private nonisolated static func fastSort(_ items: [LogItem], by order: [KeyPathComparator<LogItem>]) -> [LogItem]? {
+        var columns: [(keys: [Double], ascending: Bool)] = []
+        for comparator in order {
+            let keyPath = comparator.keyPath
+            let keys: [Double]
+            if keyPath == \LogItem.timestampSortKey {
+                keys = items.map { $0.timestampSortKey.timeIntervalSinceReferenceDate }
+            } else if keyPath == \LogItem.threadIdSortKey {
+                keys = items.map { Double($0.threadIdSortKey) }
+            } else if keyPath == \LogItem.logLevelSortKey {
+                keys = items.map { Double($0.logLevelSortKey) }
+            } else if keyPath == \LogItem.id {
+                keys = items.map { Double($0.id) }
+            } else if keyPath == \LogItem.componentSortKey {
+                keys = rankedKeys(items) { $0.componentSortKey }
+            } else if keyPath == \LogItem.fileSortKey {
+                keys = rankedKeys(items) { $0.fileSortKey }
+            } else {
+                return nil
+            }
+            columns.append((keys, comparator.order == .forward))
+        }
+
+        if columns.isEmpty { return items }
+        if columns.count == 1 {
+            // Common case: one sort column. Sort (key, index) pairs directly.
+            let keys = columns[0].keys
+            var pairs = keys.enumerated().map { (key: $1, index: $0) }
+            if columns[0].ascending {
+                pairs.sort { $0.key != $1.key ? $0.key < $1.key : $0.index < $1.index }
+            } else {
+                pairs.sort { $0.key != $1.key ? $0.key > $1.key : $0.index < $1.index }
+            }
+            return pairs.map { items[$0.index] }
+        }
+
+        var indices = Array(items.indices)
+        indices.sort { lhs, rhs in
+            for column in columns {
+                let a = column.keys[lhs], b = column.keys[rhs]
+                if a != b { return column.ascending ? a < b : a > b }
+            }
+            return lhs < rhs // items are in load order
+        }
+        return indices.map { items[$0] }
+    }
+
+    /// Maps each item to the rank of its string among all distinct strings, using the standard localized order
+    private nonisolated static func rankedKeys(_ items: [LogItem], _ key: (LogItem) -> String) -> [Double] {
+        let values = items.map(key)
+        let distinct = Set(values).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        var ranks: [String: Double] = [:]
+        ranks.reserveCapacity(distinct.count)
+        var rank = 0.0
+        for (index, value) in distinct.enumerated() {
+            // Strings that compare equal share a rank
+            if index > 0 && distinct[index - 1].localizedStandardCompare(value) != .orderedSame { rank += 1 }
+            ranks[value] = rank
+        }
+        return values.map { ranks[$0] ?? 0 }
     }
 
     /// Applies search text, tokens and time range. Tokens of the same kind are OR-ed, everything else is AND-ed.

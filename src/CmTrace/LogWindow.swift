@@ -4,14 +4,175 @@
 //
 
 import SwiftUI
+import AppKit
+
+/// Files the user asked to open together with the rotated counterparts found next to them
+private struct PendingOpen: Identifiable {
+    let id = UUID()
+    let urls: [URL]
+    let related: [URL]
+}
 
 /// The content of one log viewer window.
 struct LogWindow: View {
     @State private var model = LogViewerModel()
+    @State private var selection: LogItem.ID?
+    @State private var isImporterPresented = false
+    @State private var isDropTargeted = false
+    @State private var pendingOpen: PendingOpen?
+    @State private var loadTask: Task<Void, Never>?
+    @State private var showsLoadIssues = false
 
     var body: some View {
-        ContentUnavailableView("No files loaded", systemImage: "doc.text.magnifyingglass")
-            .frame(minWidth: 480, minHeight: 320)
+        Group {
+            if model.hasLoadedData {
+                VStack(spacing: 0) {
+                    if showsLoadIssues, let summary = model.loadIssueSummary {
+                        LoadIssuesBanner(summary: summary, issues: model.loadIssues) {
+                            showsLoadIssues = false
+                        }
+                    }
+                    LogTable(model: model, selection: $selection)
+                }
+            } else {
+                ContentUnavailableView {
+                    Label("No log files loaded", systemImage: "doc.text.magnifyingglass")
+                } description: {
+                    Text("Open a .log or .lo_ file, or drop it onto this window.")
+                } actions: {
+                    Button("Open…") { isImporterPresented = true }
+                }
+            }
+        }
+        .frame(minWidth: 480, minHeight: 320)
+        .overlay {
+            if let progress = model.loadProgress {
+                LoadingView(progress: progress) { loadTask?.cancel() }
+            }
+        }
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(.tint, lineWidth: 4)
+                    .padding(2)
+                    .allowsHitTesting(false)
+            }
+        }
+        .navigationSubtitle(model.subtitle)
+        .toolbar {
+            ToolbarItem {
+                Button("Open", systemImage: "folder") { isImporterPresented = true }
+                    .keyboardShortcut("o", modifiers: .command)
+                    .help("Open log files")
+            }
+        }
+        .fileImporter(isPresented: $isImporterPresented,
+                      allowedContentTypes: LogFileTypes.allowedContentTypes,
+                      allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { requestOpen(urls) }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            let supported = LogFileTypes.supportedURLs(in: urls)
+            guard !supported.isEmpty else { return false }
+            requestOpen(supported)
+            return true
+        } isTargeted: {
+            isDropTargeted = $0
+        }
+        .confirmationDialog("Also load rotated log files?",
+                            isPresented: Binding(get: { pendingOpen != nil }, set: { if !$0 { pendingOpen = nil } }),
+                            presenting: pendingOpen) { pending in
+            Button("Load Together") { startLoading(pending.urls + pending.related, opened: pending.urls) }
+            Button("Only Selected") { startLoading(pending.urls, opened: pending.urls) }
+            Button("Cancel", role: .cancel) {}
+        } message: { pending in
+            Text("Also load \(pending.related.map(\.lastPathComponent).formatted(.list(type: .and)))?")
+        }
+        .onDisappear { loadTask?.cancel() }
+    }
+
+    /// Asks whether rotated counterparts should be loaded as well, then loads
+    private func requestOpen(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let related = model.relatedRotatedFiles(for: urls)
+        if related.isEmpty {
+            startLoading(urls, opened: urls)
+        } else {
+            pendingOpen = PendingOpen(urls: urls, related: related)
+        }
+    }
+
+    private func startLoading(_ urls: [URL], opened: [URL]) {
+        loadTask?.cancel()
+        for url in opened {
+            NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        }
+        showsLoadIssues = false
+        loadTask = Task {
+            // The sandbox grants access to user-selected files only while the scope is open
+            let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+            defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+
+            await model.load(urls)
+            guard !Task.isCancelled else { return }
+            selection = nil
+            showsLoadIssues = !model.loadIssues.isEmpty
+        }
+    }
+}
+
+/// Dismissible banner listing the files that could not be loaded
+private struct LoadIssuesBanner: View {
+    let summary: String
+    let issues: [LoadIssue]
+    let dismiss: () -> Void
+
+    @State private var showsDetails = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+                .accessibilityHidden(true)
+            Text(summary)
+            Button("Details") { showsDetails.toggle() }
+                .popover(isPresented: $showsDetails, arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(issues) { issue in
+                            VStack(alignment: .leading) {
+                                Text(issue.url.lastPathComponent).bold()
+                                Text(issue.description).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding()
+                    .textSelection(.enabled)
+                }
+            Spacer()
+            Button("Dismiss", systemImage: "xmark", action: dismiss)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+        }
+        .padding(8)
+        .background(.bar)
+    }
+}
+
+/// Progress indicator shown while files are being loaded
+private struct LoadingView: View {
+    let progress: LoadProgress
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ProgressView(value: progress.fraction) {
+                Text("Loading \(progress.processed) of \(progress.total) files…")
+            }
+            Button("Cancel", action: cancel)
+        }
+        .padding(20)
+        .frame(width: 280)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 

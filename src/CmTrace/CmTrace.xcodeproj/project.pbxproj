@@ -12,6 +12,8 @@
 		AB52B433A9481BE807E9EB3A /* CmTraceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */; };
 		AB6FF8D360A1FC051EE1C458 /* LogFilterToken.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6FF8D360A1FC051EE1C458 /* LogFilterToken.swift */; };
 		ABA45DAE8EA009CCDF06A7A1 /* LogWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */; };
+		AC11AA11AA11AA11AA11AB01 /* LogTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC11AA11AA11AA11AA11AA01 /* LogTable.swift */; };
+		AC11AA11AA11AA11AA11AB02 /* LogFileTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC11AA11AA11AA11AA11AA02 /* LogFileTypes.swift */; };
 		DF4ED41D258347FB009FCA87 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED41C258347FB009FCA87 /* AppDelegate.swift */; };
 		DF4ED42125834802009FCA87 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DF4ED42025834802009FCA87 /* Assets.xcassets */; };
 		DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED43F25838FDA009FCA87 /* LogItem.swift */; };
@@ -36,6 +38,8 @@
 		AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CmTraceApp.swift; sourceTree = "<group>"; };
 		AA6FF8D360A1FC051EE1C458 /* LogFilterToken.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogFilterToken.swift; sourceTree = "<group>"; };
 		AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogWindow.swift; sourceTree = "<group>"; };
+		AC11AA11AA11AA11AA11AA01 /* LogTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogTable.swift; sourceTree = "<group>"; };
+		AC11AA11AA11AA11AA11AA02 /* LogFileTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogFileTypes.swift; sourceTree = "<group>"; };
 		DF4ED419258347FB009FCA87 /* CmTrace.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CmTrace.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DF4ED41C258347FB009FCA87 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		DF4ED42025834802009FCA87 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -73,6 +77,7 @@
 		DF4ED410258347FB009FCA87 = {
 			isa = PBXGroup;
 			children = (
+				AC11AA11AA11AA11AA11AA01 /* LogTable.swift */,
 				AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */,
 				AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */,
 				DF4ED41C258347FB009FCA87 /* AppDelegate.swift */,
@@ -107,6 +112,7 @@
 		DF8CA9AE258A384D00626ACF /* Model */ = {
 			isa = PBXGroup;
 			children = (
+				AC11AA11AA11AA11AA11AA02 /* LogFileTypes.swift */,
 				AA6FF8D360A1FC051EE1C458 /* LogFilterToken.swift */,
 				AA51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift */,
 				AA0F89CF6A638C393A9496E0 /* LogViewerModel.swift */,
@@ -234,6 +240,8 @@
 				AB6FF8D360A1FC051EE1C458 /* LogFilterToken.swift in Sources */,
 				AB51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift in Sources */,
 				AB0F89CF6A638C393A9496E0 /* LogViewerModel.swift in Sources */,
+				AC11AA11AA11AA11AA11AB01 /* LogTable.swift in Sources */,
+				AC11AA11AA11AA11AA11AB02 /* LogFileTypes.swift in Sources */,
 				ABA45DAE8EA009CCDF06A7A1 /* LogWindow.swift in Sources */,
 				AB52B433A9481BE807E9EB3A /* CmTraceApp.swift in Sources */,
 				DF7B99C3258B664E00E843C1 /* AppPreferences.swift in Sources */,

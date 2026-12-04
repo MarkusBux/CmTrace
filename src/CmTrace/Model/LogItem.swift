@@ -46,7 +46,11 @@ nonisolated final class LogItem: NSObject, Sendable {
         isWarningLike = entry.message.localizedCaseInsensitiveContains("warn")
         super.init()
     }
-    
+
+    /// The properties are immutable, so there is no setter. Without this, KVO (used by the detail view bindings)
+    /// falls back to a direct ivar setter, which crashes on Swift ivars without an Objective-C type encoding, such as `Date`.
+    override class var accessInstanceVariablesDirectly: Bool { false }
+
     // Keys used for sorting; optional values sort in front of present values
     var componentSortKey: String { component ?? "" }
     var operationIdSortKey: Int { operationId ?? -1 }

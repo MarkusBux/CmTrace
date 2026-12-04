@@ -34,12 +34,32 @@ public class CmLogFileLoader {
     }
     
 
-    private func readFileContent(from file: URL) async throws-> String {
-        //guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+    private func readFileContent(from file: URL) async throws -> String {
         let loadContentTask = Task { () -> String in
-            return try String(contentsOfFile: file.path)
+            let data = try Data(contentsOf: file)
+            return Self.decode(data)
         }
         
         return try await loadContentTask.value
+    }
+    
+    /// Decodes the raw file data. CM logs are frequently UTF-16 (with BOM) or UTF-8 (with or without BOM);
+    /// anything else falls back to Windows-1252.
+    static func decode(_ data: Data) -> String {
+        let bytes = [UInt8](data.prefix(3))
+        
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) {
+            return String(decoding: data.dropFirst(3), as: UTF8.self)
+        }
+        if bytes.starts(with: [0xFF, 0xFE]) {
+            return String(data: data.dropFirst(2), encoding: .utf16LittleEndian) ?? ""
+        }
+        if bytes.starts(with: [0xFE, 0xFF]) {
+            return String(data: data.dropFirst(2), encoding: .utf16BigEndian) ?? ""
+        }
+        if let utf8 = String(data: data, encoding: .utf8) {
+            return utf8
+        }
+        return String(data: data, encoding: .windowsCP1252) ?? String(decoding: data, as: UTF8.self)
     }
 }

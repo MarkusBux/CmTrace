@@ -15,19 +15,9 @@ public class CmTraceParser2: LogFileParser{
     public init(){}
     
     public func canParse(_ content: String) -> Bool {
-        let c1 = String(content.lines[0])
-        let c2 = String(content.lines[1])
-        let c3 = String(content.lines[2])
-        if let _ = c1.firstMatch(of: checkPattern) {
-            return true
-        }
-        if let _ = c2.firstMatch(of: checkPattern) {
-            return true
-        }
-        if let _ = c3.firstMatch(of: checkPattern) {
-            return true
-        }
-        return false
+        // Only the first three lines are inspected; `maxSplits` avoids splitting the whole content.
+        let head = content.split(maxSplits: 3, omittingEmptySubsequences: true, whereSeparator: \.isNewline).prefix(3)
+        return head.contains { $0.firstMatch(of: checkPattern) != nil }
     }
     
     

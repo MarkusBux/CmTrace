@@ -2,8 +2,7 @@ import Testing
 import Foundation
 @testable import CmTraceParser
 
-// These tests capture the CURRENT behavior of the parsers, including known bugs
-// (marked with "BUG"). They are adjusted when the bugs are fixed.
+// These tests document the behavior of the parsers.
 
 @Suite("canParse")
 struct CanParseTests {
@@ -25,14 +24,21 @@ struct CanParseTests {
         #expect(CmTraceParser().canParse("") == false)
     }
 
-    // CmTraceParser2.canParse currently crashes for content with fewer than 3 lines (BUG),
-    // so that case is covered once the bug is fixed.
+    @Test("CmTraceParser2.canParse handles content with fewer than 3 lines",
+          arguments: ["", "one line", "one\ntwo", "text $$<COMP><01-01-2022 00:00:00.000+0><thread=1>"])
+    func cmTraceParser2ShortContent(content: String) {
+        let expected = content.contains("$$<")
+        #expect(CmTraceParser2().canParse(content) == expected)
+    }
+
+    @Test func cmTraceParser2EmptyString() {
+        #expect(CmTraceParser2().canParse("") == false)
+    }
 }
 
 @Suite("Parsing")
 struct ParsingTests {
-    /// BUG: the last entry is dropped for CmTraceParser (Data1/3/4/6: 8/6/6/5 real entries).
-    @Test("entry count", arguments: [("Data1", 7), ("Data2", 17), ("Data3", 5), ("Data4", 5), ("Data5", 17), ("Data6", 4)])
+    @Test("entry count", arguments: [("Data1", 8), ("Data2", 17), ("Data3", 6), ("Data4", 6), ("Data5", 17), ("Data6", 5)])
     func entryCount(name: String, expected: Int) async throws {
         let content = try #require(TestSupport.allData.first { $0.name == name }).content
         let entries = await TestSupport.parse(content)
@@ -51,9 +57,16 @@ struct ParsingTests {
         #expect(abs(first.timestamp.timeIntervalSince(expected)) < 0.01)
     }
 
+    @Test func lastEntryIsNotDropped() async throws {
+        let entries = await TestSupport.parse(MockData.Data1)
+        let last = try #require(entries.last)
+        #expect(last.message.isEmpty == false)
+        #expect(last.component == "SMS_SERVICE_CONNECTOR_GenericDownloadWorker")
+    }
+
     @Test func data1ThreadIds() async {
         let entries = await TestSupport.parse(MockData.Data1)
-        #expect(entries.map(\.threadId) == [153, 153, 153, 153, 137, 137, 137])
+        #expect(entries.map(\.threadId) == [153, 153, 153, 153, 137, 137, 137, 137])
     }
 
     @Test func messageWithQuotesAndBrackets() async {
@@ -148,6 +161,25 @@ struct RegistryAndLoaderTests {
 
         let entries = try await CmLogFileLoader.Default.ParseFile(url)
         #expect(entries.count == 17)
+    }
+
+    @Test("loader decodes BOM-prefixed and UTF-16 files",
+          arguments: [String.Encoding.utf16LittleEndian, .utf16BigEndian, .utf8])
+    func loaderDecodesEncodings(encoding: String.Encoding) async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cmtrace-\(UUID().uuidString).log")
+        let bom: [UInt8] = switch encoding {
+        case .utf16LittleEndian: [0xFF, 0xFE]
+        case .utf16BigEndian: [0xFE, 0xFF]
+        default: [0xEF, 0xBB, 0xBF]
+        }
+        var data = Data(bom)
+        data.append(try #require(MockData.Data1.data(using: encoding)))
+        try data.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let entries = try await CmLogFileLoader.Default.ParseFile(url)
+        #expect(entries.count == 8)
+        #expect(entries.first?.message == "Successfully")
     }
 
     @Test func loaderThrowsForUnknownContent() async throws {

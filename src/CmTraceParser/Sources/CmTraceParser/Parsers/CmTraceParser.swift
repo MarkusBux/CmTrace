@@ -61,11 +61,11 @@ public class CmTraceParser: LogFileParser{
         
         if let match = l.firstMatch(of: pattern) {
             let message = match.output.Message ?? ""
-            let threadId = Int(match.output.TID!) ?? 0
-            let type = LogEntry.Severity(rawValue: Int(match.output.Type!) ?? 0) ?? LogEntry.Severity.Unknown
-            let component = match.output.Component!
-            let context = match.output.Context!
-            let file = match.output.Reference!
+            let threadId = match.output.TID.flatMap { Int($0) } ?? 0
+            let type = match.output.Type.flatMap { Int($0) }.flatMap { LogEntry.Severity(rawValue: $0) } ?? LogEntry.Severity.Unknown
+            let component = match.output.Component ?? ""
+            let context = match.output.Context ?? ""
+            let file = match.output.Reference ?? ""
             
             var timestamp:Date? = nil
 
@@ -90,9 +90,8 @@ public class CmTraceParser: LogFileParser{
         
         let rawLines = content.lines
         var currentLine:String.SubSequence = ""
-        let zeroBasedContentCount = content.count - 1
         
-        for (idx, rawLine) in rawLines.enumerated() {
+        for rawLine in rawLines {
             // Check if this is the start of a new entry
 
             if let index = rawLine.firstIndex(of: logStartToken) {
@@ -125,12 +124,10 @@ public class CmTraceParser: LogFileParser{
                 // as no `logStartToken` was found
                 currentLine = currentLine.isEmpty ? rawLine : "\(currentLine)\n\(rawLine)"
             }
-            
-            // if it is the last line of the content, we need to append it
-            if idx == zeroBasedContentCount {
-                lines.appendIfNotEmpty(currentLine)
-            }
         }
+        
+        // The last entry is still pending after the final line
+        lines.appendIfNotEmpty(currentLine)
         
         return lines
     }

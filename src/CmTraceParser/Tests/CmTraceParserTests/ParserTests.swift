@@ -182,6 +182,31 @@ struct RegistryAndLoaderTests {
         #expect(entries.first?.message == "Successfully")
     }
 
+    @Test func loaderIgnoresNulPaddingAndInnerBOMs() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cmtrace-\(UUID().uuidString).log")
+        // CM preallocates logs with zero bytes; appended writers can leave extra BOMs mid-file
+        var data = Data(repeating: 0, count: 64)
+        data.append(Data([0xEF, 0xBB, 0xBF]))
+        data.append(try #require(MockData.Data2.data(using: .utf8)))
+        data.append(Data([0xEF, 0xBB, 0xBF]))
+        data.append(Data(repeating: 0, count: 4096))
+        try data.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let entries = try await CmLogFileLoader.default.parse(fileAt: url)
+        #expect(entries.count == 17)
+        #expect(entries.allSatisfy { $0.timestamp != Date(timeIntervalSince1970: 0) })
+    }
+
+    @Test func loaderReturnsNoEntriesForNulOnlyFile() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cmtrace-\(UUID().uuidString).log")
+        try Data(repeating: 0, count: 4096).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let entries = try await CmLogFileLoader.default.parse(fileAt: url)
+        #expect(entries.isEmpty)
+    }
+
     @Test func loaderThrowsForUnknownContent() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("cmtrace-\(UUID().uuidString).log")
         try "nothing\nto\nsee here\n".write(to: url, atomically: true, encoding: .utf8)

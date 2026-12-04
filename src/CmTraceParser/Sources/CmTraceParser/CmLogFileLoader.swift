@@ -29,6 +29,9 @@ public struct CmLogFileLoader: Sendable {
     public func parse(fileAt file: URL) async throws -> [LogEntry] {
         let fileContent = try await readFileContent(from: file)
         
+        // Preallocated or rolled-over CM logs can consist of NUL padding only
+        guard fileContent.contains(where: { !$0.isWhitespace }) else { return [] }
+        
         guard let parser = parserRegistry.getParser(for: fileContent) else {
             throw LogFileLoaderError.noValidParserForContentFound
         }
@@ -40,10 +43,18 @@ public struct CmLogFileLoader: Sendable {
     private func readFileContent(from file: URL) async throws -> String {
         let loadContentTask = Task { () -> String in
             let data = try Data(contentsOf: file)
-            return Self.decode(data)
+            return Self.sanitize(Self.decode(data))
         }
         
         return try await loadContentTask.value
+    }
+    
+    /// Removes NUL padding (CM preallocates log files with zero bytes) and byte order marks
+    /// that appear mid-file when a log was appended to by several writers.
+    static func sanitize(_ content: String) -> String {
+        guard content.unicodeScalars.contains(where: { $0 == "\0" || $0 == "\u{FEFF}" }) else { return content }
+        return content.replacingOccurrences(of: "\0", with: "")
+            .replacingOccurrences(of: "\u{FEFF}", with: "")
     }
     
     /// Decodes the raw file data. CM logs are frequently UTF-16 (with BOM) or UTF-8 (with or without BOM);

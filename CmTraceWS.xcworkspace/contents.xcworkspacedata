@@ -2,9 +2,6 @@
 <Workspace
    version = "1.0">
    <FileRef
-      location = "group:src/CmTraceParser/CmTraceParser.xcodeproj">
-   </FileRef>
-   <FileRef
       location = "group:src/CmTrace/CmTrace.xcodeproj">
    </FileRef>
 </Workspace>

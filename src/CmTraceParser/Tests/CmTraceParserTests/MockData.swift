@@ -92,4 +92,37 @@ System.ComponentModel.Win32Exception (0x80004005):
 The specified network name is no longer available]LOG]!><time="00:10:53.1991144" date="11-30-2022" component="Microsoft.Owin.Host.HttpListener.OwinHttpListener" context="" type="3" thread="14" file=""><![LOG[Processing
 incoming request for resource [https://l1cm01.lab1.local/AdminService/v1.0/], method: [GET], User - [NT AUTHORITY\\SYSTEM]]LOG]!><time="00:18:51.8559877" date="11-30-2022"
 """
+
+    /// Setup log, `MM/dd/yy HH:mm:ss`, with a continuation line.
+    public static let SetupSlash:String = """
+<02/19/19 15:33:13> ====================================================================
+<02/19/19 15:33:13> SMSBGB Setup Started....
+<02/19/19 15:33:14> Parameters: C:\\Apps\\ConfigMgr\\bin\\x64\\rolesetup.exe /install /siteserver:L1CM01 SMSBGB 0
+        second line of the parameters
+<02/19/19 15:33:15> Installing Pre Reqs for SMSBGB
+"""
+
+    /// Setup log, `MM-dd-yyyy HH:mm:ss`.
+    public static let SetupDash:String = """
+<02-19-2019 15:28:13> ====================================================================
+<02-19-2019 15:28:13> SMSExec COM registry setup started....
+<02-19-2019 15:28:14> Command line: "C:\\Apps\\ConfigMgr\\bin\\x64\\comregsetup.exe" /install /siteserver:L1CM01
+<02-19-2019 16:35:22> SMSExec COM registry setup completed; exit code = 0.
+"""
+
+    /// Setup log, `EEE MMM d HH:mm:ss yyyy`.
+    public static let SetupNamed:String = """
+<Mon Sep 14 08:34:48 2026> CTool::RegisterManagedBinary: Registered C:\\Apps\\dll successfully
+<Mon Sep 14 08:34:48 2026> Registered DLL C:\\Apps\\ConfigMgr\\bin\\x64\\IntuneContentManager.dll
+<Tue Sep  1 09:05:07 2026> Creating EasySetupPayload share
+"""
+
+    /// Worker log with a continuation line.
+    public static let Worker:String = """
+[8, PID:3816][02/19/2019 15:29:42] :Business App Process Worker starts
+[8, PID:3816][02/19/2019 15:29:42] :Retrieved SiteCode LAB.
+[12, PID:3816][02/19/2019 15:29:43] :Register notification for C:\\Apps\\inboxes\\businessappprocess.box
+continuation of the previous message
+[8, PID:3816][02/19/2019 15:29:44] :Installing LocaleId DB Change Trigger...
+"""
 }

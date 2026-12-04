@@ -36,3 +36,25 @@ extension Array where Element == String.SubSequence {
         }
     }
 }
+
+extension Array where Element == String.SubSequence {
+    /// Merges continuation lines into the entry they belong to.
+    ///
+    /// Every returned element is one contiguous slice of the original content, starting with a line for which `isStart`
+    /// returns `true` and containing the following lines up to the next start line. Lines in front of the first start
+    /// line form a record of their own. The records can be transformed independently, e.g. with `parseConcurrently`.
+    func groupingContinuations(isStart: (Element) -> Bool) -> [Element] {
+        var records = [Element]()
+        var current: Element?
+        for line in self {
+            if isStart(line) || current == nil {
+                if let current { records.append(current) }
+                current = line
+            } else if let c = current {
+                current = c.base[c.startIndex..<line.endIndex]
+            }
+        }
+        if let current { records.append(current) }
+        return records
+    }
+}

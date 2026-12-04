@@ -217,3 +217,94 @@ struct RegistryAndLoaderTests {
         }
     }
 }
+
+@Suite("Setup and worker logs")
+struct SetupAndWorkerTests {
+    private static let setupSamples = [MockData.SetupSlash, MockData.SetupDash, MockData.SetupNamed]
+
+    @Test func setupParserCanParse() {
+        for content in Self.setupSamples { #expect(SetupLogParser().canParse(content)) }
+        #expect(SetupLogParser().canParse(MockData.Worker) == false)
+        #expect(SetupLogParser().canParse("") == false)
+        #expect(SetupLogParser().canParse("<not a date> text\n<12:00> text") == false)
+        #expect(SetupLogParser().canParse("plain text\nwithout header") == false)
+    }
+
+    @Test func workerParserCanParse() {
+        #expect(WorkerLogParser().canParse(MockData.Worker))
+        for content in Self.setupSamples { #expect(WorkerLogParser().canParse(content) == false) }
+        #expect(WorkerLogParser().canParse("") == false)
+        #expect(WorkerLogParser().canParse("[8, PID:x][02/19/2019 15:29:42] :text") == false)
+    }
+
+    @Test("existing data is not claimed by the new parsers", arguments: ["Data1", "Data2", "Data3", "Data4", "Data5", "Data6"])
+    func existingDataStaysWithOldParsers(name: String) throws {
+        let content = try #require(TestSupport.allData.first { $0.name == name }).content
+        #expect(SetupLogParser().canParse(content) == false)
+        #expect(WorkerLogParser().canParse(content) == false)
+        let parser = try #require(TestSupport.registry().getParser(for: content))
+        #expect(parser is CmTraceParser || parser is CmTraceParser2)
+    }
+
+    @Test func registryRoutesNewFormats() throws {
+        let registry = TestSupport.registry()
+        for content in Self.setupSamples { #expect(try #require(registry.getParser(for: content)) is SetupLogParser) }
+        #expect(try #require(registry.getParser(for: MockData.Worker)) is WorkerLogParser)
+    }
+
+    @Test("entry count including continuation lines",
+          arguments: [(MockData.SetupSlash, 4), (MockData.SetupDash, 4), (MockData.SetupNamed, 3), (MockData.Worker, 4)])
+    func entryCount(content: String, expected: Int) async {
+        #expect(await TestSupport.parse(content).count == expected)
+    }
+
+    @Test func setupSlashEntries() async throws {
+        let entries = await TestSupport.parse(MockData.SetupSlash)
+        #expect(abs(entries[1].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 33, 13))) < 0.01)
+        #expect(entries[1].message == "SMSBGB Setup Started....")
+        #expect(entries[1].logLevel == .information)
+        #expect(entries[1].component == nil)
+        #expect(entries[1].threadId == nil)
+        #expect(entries[2].message.hasSuffix("SMSBGB 0\n        second line of the parameters"))
+        #expect(abs(entries[3].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 33, 15))) < 0.01)
+    }
+
+    @Test func setupDashTimestamps() async throws {
+        let entries = await TestSupport.parse(MockData.SetupDash)
+        #expect(abs(entries[0].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 28, 13))) < 0.01)
+        #expect(abs(entries[3].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 16, 35, 22))) < 0.01)
+    }
+
+    @Test func setupNamedTimestamps() async throws {
+        let entries = await TestSupport.parse(MockData.SetupNamed)
+        #expect(abs(entries[0].timestamp.timeIntervalSince(TestSupport.local(2026, 9, 14, 8, 34, 48))) < 0.01)
+        #expect(abs(entries[2].timestamp.timeIntervalSince(TestSupport.local(2026, 9, 1, 9, 5, 7))) < 0.01)
+        #expect(entries[1].message.hasPrefix("Registered DLL"))
+    }
+
+    @Test func workerEntries() async throws {
+        let entries = await TestSupport.parse(MockData.Worker)
+        let first = entries[0]
+        #expect(first.message == "Business App Process Worker starts")
+        #expect(first.threadId == 8)
+        #expect(first.context == "PID:3816")
+        #expect(first.logLevel == .information)
+        #expect(abs(first.timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 29, 42))) < 0.01)
+        #expect(entries[2].threadId == 12)
+        #expect(entries[2].message.hasSuffix("businessappprocess.box\ncontinuation of the previous message"))
+        #expect(abs(entries[3].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 29, 44))) < 0.01)
+    }
+
+    @Test func leadingContinuationLineBecomesOwnEntry() async {
+        let entries = await TestSupport.parse("<02/19/19 15:33:13> first\n<broken\n")
+        #expect(entries.count == 1)
+        #expect(entries[0].message == "first\n<broken")
+    }
+
+    @Test func manyEntriesKeepOrderAcrossChunks() async {
+        let content = (0..<9_000).map { "[\($0), PID:1][02/19/2019 15:29:42] :msg \($0)\nextra \($0)" }.joined(separator: "\n")
+        let entries = await WorkerLogParser().parse(content)
+        #expect(entries.count == 9_000)
+        #expect(entries.enumerated().allSatisfy { $0.element.threadId == $0.offset && $0.element.message == "msg \($0.offset)\nextra \($0.offset)" })
+    }
+}

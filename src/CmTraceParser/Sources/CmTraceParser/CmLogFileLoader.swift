@@ -13,7 +13,7 @@ public struct CmLogFileLoader: Sendable {
     private let parserRegistry: any ParserRegistryProtocol
     
     public init() {
-        self.parserRegistry = ParserRegistry([CmTraceParser(), CmTraceParser2()])
+        self.parserRegistry = ParserRegistry([CmTraceParser(), CmTraceParser2(), SetupLogParser(), WorkerLogParser()])
     }
     
     public init(_ parserRegistry: any ParserRegistryProtocol) {

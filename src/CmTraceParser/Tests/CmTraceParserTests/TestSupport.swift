@@ -11,9 +11,14 @@ enum TestSupport {
         ("Data6", MockData.Data6),
     ]
 
+    /// Same parsers and order as `CmLogFileLoader.default`.
+    static func registry() -> ParserRegistry {
+        ParserRegistry([CmTraceParser(), CmTraceParser2(), SetupLogParser(), WorkerLogParser()])
+    }
+
     /// Parses `content` with the parser the default registry would pick.
     static func parse(_ content: String) async -> [LogEntry] {
-        let registry = ParserRegistry([CmTraceParser(), CmTraceParser2()])
+        let registry = registry()
         guard let parser = registry.getParser(for: content) else { return [] }
         return await parser.parse(content)
     }

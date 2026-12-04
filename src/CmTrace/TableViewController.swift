@@ -8,6 +8,16 @@
 import Cocoa
 import CmTraceParser
 
+/// Table header that fills its bounds with an opaque color before drawing, so rows
+/// scrolling underneath it (macOS 26 floating header) are never visible through it.
+private final class OpaqueTableHeaderView: NSTableHeaderView {
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.windowBackgroundColor.setFill()
+        bounds.fill()
+        super.draw(dirtyRect)
+    }
+}
+
 class TableViewController: NSViewController {
     // MARK: - Interface Builder
     @IBOutlet var tableView: NSTableView!
@@ -46,6 +56,12 @@ class TableViewController: NSViewController {
         
         // make sure the default sort direction is asc for timestamp
         tableView.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: true)]
+
+        // macOS 26 lets rows scroll translucently behind the column header and AppKit has no
+        // public API to turn that off, so swap in a header that paints an opaque background.
+        if let header = tableView.headerView {
+            tableView.headerView = OpaqueTableHeaderView(frame: header.frame)
+        }
     }
     
     override func viewDidAppear() {

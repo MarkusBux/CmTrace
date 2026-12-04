@@ -1,0 +1,162 @@
+import Testing
+import Foundation
+@testable import CmTraceParser
+
+// These tests capture the CURRENT behavior of the parsers, including known bugs
+// (marked with "BUG"). They are adjusted when the bugs are fixed.
+
+@Suite("canParse")
+struct CanParseTests {
+    @Test("CmTraceParser recognizes the <![LOG[ format",
+          arguments: [("Data1", true), ("Data2", false), ("Data3", true), ("Data4", true), ("Data5", false), ("Data6", true)])
+    func cmTraceParserCanParse(name: String, expected: Bool) throws {
+        let content = try #require(TestSupport.allData.first { $0.name == name }).content
+        #expect(CmTraceParser().canParse(content) == expected)
+    }
+
+    @Test("CmTraceParser2 recognizes the $$< format",
+          arguments: [("Data1", false), ("Data2", true), ("Data3", false), ("Data4", false), ("Data5", true), ("Data6", false)])
+    func cmTraceParser2CanParse(name: String, expected: Bool) throws {
+        let content = try #require(TestSupport.allData.first { $0.name == name }).content
+        #expect(CmTraceParser2().canParse(content) == expected)
+    }
+
+    @Test func emptyStringIsNotParsableByCmTraceParser() {
+        #expect(CmTraceParser().canParse("") == false)
+    }
+
+    // CmTraceParser2.canParse currently crashes for content with fewer than 3 lines (BUG),
+    // so that case is covered once the bug is fixed.
+}
+
+@Suite("Parsing")
+struct ParsingTests {
+    /// BUG: the last entry is dropped for CmTraceParser (Data1/3/4/6: 8/6/6/5 real entries).
+    @Test("entry count", arguments: [("Data1", 7), ("Data2", 17), ("Data3", 5), ("Data4", 5), ("Data5", 17), ("Data6", 4)])
+    func entryCount(name: String, expected: Int) async throws {
+        let content = try #require(TestSupport.allData.first { $0.name == name }).content
+        let entries = await TestSupport.parse(content)
+        #expect(entries.count == expected)
+    }
+
+    @Test func data1FirstEntry() async throws {
+        let entries = await TestSupport.parse(MockData.Data1)
+        let first = try #require(entries.first)
+        #expect(first.message == "Successfully")
+        #expect(first.threadId == 153)
+        #expect(first.logLevel == .Information)
+        #expect(first.component == "SMS_SERVICE_CONNECTOR_GenericDownloadWorker")
+        // No offset in the time attribute: interpreted as local time.
+        let expected = TestSupport.local(2022, 11, 29, 13, 59, 35, millis: 672)
+        #expect(abs(first.timestamp.timeIntervalSince(expected)) < 0.01)
+    }
+
+    @Test func data1ThreadIds() async {
+        let entries = await TestSupport.parse(MockData.Data1)
+        #expect(entries.map(\.threadId) == [153, 153, 153, 153, 137, 137, 137])
+    }
+
+    @Test func messageWithQuotesAndBrackets() async {
+        let entries = await TestSupport.parse(MockData.Data1)
+        #expect(entries[5].message == "[GenericDownloadWorker_ANY] Worker is \"run-once\" and no timers will be created.")
+    }
+
+    @Test func data3EmptyMessageAndSeverity() async {
+        let entries = await TestSupport.parse(MockData.Data3)
+        #expect(entries[0].message == "")
+        #expect(entries[0].logLevel == .Information)
+        #expect(entries[1].logLevel == .Error)
+        #expect(entries[1].threadId == 14)
+    }
+
+    @Test func data3MultilineMessages() async {
+        let entries = await TestSupport.parse(MockData.Data3)
+        #expect(entries[1].message == "IOCompletionCallback\nSystem.ComponentModel.Win32Exception (0x80004005): The specified network name is no longer available")
+        #expect(entries[3].message == "IOCompletionCallback\nSystem.ComponentModel.Win32Exception (0x80004005):\nThe specified network name is no longer available")
+        #expect(entries[4].message.hasPrefix("Processing\nincoming request"))
+    }
+
+    @Test func data3SecondEntryTimestamp() async throws {
+        let entries = await TestSupport.parse(MockData.Data3)
+        let expected = TestSupport.local(2022, 11, 30, 0, 0, 57, millis: 694)
+        #expect(abs(entries[1].timestamp.timeIntervalSince(expected)) < 0.01)
+    }
+
+    @Test func entryGluedToPreviousLineIsSplit() async {
+        // Data3 has `...file=""><![LOG[Processing` on one line.
+        let entries = await TestSupport.parse(MockData.Data3)
+        #expect(entries[3].component == "Microsoft.Owin.Host.HttpListener.OwinHttpListener")
+        #expect(entries[4].component == "Microsoft.ConfigurationManager.AdminService")
+        #expect(entries[4].threadId == 20)
+    }
+
+    @Test func data4LeadingGarbageBecomesUnparsedEntry() async {
+        let entries = await TestSupport.parse(MockData.Data4)
+        let first = entries[0]
+        #expect(first.message == "This is some dummy test]LOG]!><time=\"00:00:13.4128412\" date=\"11-30-2022\" component=\"Microsoft.ConfigurationManager.AdminService\" context=\"\" type=\"1\" thread=\"12\" file=\"\">")
+        #expect(first.timestamp == Date(timeIntervalSince1970: 0))
+        #expect(first.component == nil)
+        #expect(first.logLevel == .Information)
+    }
+
+    @Test func cmTraceParser2AppliesMinuteOffset() async throws {
+        // "11-30-2022 01:03:34.174-60": offset -60 minutes => local time is UTC+1 => 00:03:34.174 UTC.
+        let entries = await TestSupport.parse(MockData.Data2)
+        let first = try #require(entries.first)
+        let expected = TestSupport.utc(2022, 11, 30, 0, 3, 34, millis: 174)
+        #expect(abs(first.timestamp.timeIntervalSince(expected)) < 0.01)
+        #expect(first.component == "SMS_COLLECTION_EVALUATOR")
+        #expect(first.threadId == 4844)
+        #expect(first.logLevel == .Information)
+        #expect(first.message == "SQL>>>>> Done. ") // trailing space: greedy capture before `\s{1,2}`
+    }
+
+    @Test func cmTraceParser2LastTimestamp() async throws {
+        let entries = await TestSupport.parse(MockData.Data2)
+        let last = try #require(entries.last)
+        #expect(abs(last.timestamp.timeIntervalSince(TestSupport.utc(2022, 11, 30, 0, 8, 34, millis: 194))) < 0.01)
+        #expect(last.message == "PF: Processing of file extensions starts ")
+    }
+
+    @Test func data2AndData5AreIdentical() async {
+        let a = await TestSupport.parse(MockData.Data2)
+        let b = await TestSupport.parse(MockData.Data5)
+        #expect(a.map(\.message) == b.map(\.message))
+        #expect(a.map(\.timestamp) == b.map(\.timestamp))
+    }
+}
+
+@Suite("Registry and loader")
+struct RegistryAndLoaderTests {
+    @Test func registryPicksMatchingParser() {
+        let registry = ParserRegistry([CmTraceParser(), CmTraceParser2()])
+        #expect(registry.getParser(for: MockData.Data1) is CmTraceParser)
+        #expect(registry.getParser(for: MockData.Data2) is CmTraceParser2)
+    }
+
+    @Test func registryIgnoresDuplicateParserTypes() {
+        let registry = ParserRegistry(CmTraceParser())
+        registry.registerParser(CmTraceParser())
+        registry.registerParser(CmTraceParser2())
+        #expect(registry.getParser(for: MockData.Data2) is CmTraceParser2)
+    }
+
+    @Test func loaderParsesUtf8File() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cmtrace-\(UUID().uuidString).log")
+        try MockData.Data2.write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let entries = try await CmLogFileLoader.Default.ParseFile(url)
+        #expect(entries.count == 17)
+    }
+
+    @Test func loaderThrowsForUnknownContent() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cmtrace-\(UUID().uuidString).log")
+        try "nothing\nto\nsee here\n".write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        await #expect(throws: (any Error).self) {
+            _ = try await CmLogFileLoader.Default.ParseFile(url)
+        }
+    }
+}

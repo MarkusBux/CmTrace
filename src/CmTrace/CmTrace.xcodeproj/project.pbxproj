@@ -21,24 +21,9 @@
 		DFA96DD8258BA97200825157 /* PreferenceWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA96DD7258BA97200825157 /* PreferenceWindowController.swift */; };
 		DFA96DDC258BA9CA00825157 /* PreferenceTabViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA96DDB258BA9CA00825157 /* PreferenceTabViewController.swift */; };
 		DFA96DE0258BAD7500825157 /* GeneralPreferenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA96DDF258BAD7500825157 /* GeneralPreferenceController.swift */; };
-		F71325AC293E1A8800B7A73A /* libCmTraceParser.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = F71325AB293E1A8800B7A73A /* libCmTraceParser.dylib */; };
-		F71325AD293E1A8800B7A73A /* libCmTraceParser.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = F71325AB293E1A8800B7A73A /* libCmTraceParser.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		F71325B2293E1A8800B7A73A /* CmTraceParser in Frameworks */ = {isa = PBXBuildFile; productRef = F71325B1293E1A8800B7A73A /* CmTraceParser */; };
 		F71325B0293E3CA500B7A73A /* DetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F71325AF293E3CA500B7A73A /* DetailViewController.swift */; };
 /* End PBXBuildFile section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		F71325AE293E1A8800B7A73A /* Embed Libraries */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 10;
-			files = (
-				F71325AD293E1A8800B7A73A /* libCmTraceParser.dylib in Embed Libraries */,
-			);
-			name = "Embed Libraries";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		DF0099D72591F15B0081CA6D /* ProgressViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressViewController.swift; sourceTree = "<group>"; };
@@ -58,7 +43,6 @@
 		DFA96DD7258BA97200825157 /* PreferenceWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferenceWindowController.swift; sourceTree = "<group>"; };
 		DFA96DDB258BA9CA00825157 /* PreferenceTabViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferenceTabViewController.swift; sourceTree = "<group>"; };
 		DFA96DDF258BAD7500825157 /* GeneralPreferenceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralPreferenceController.swift; sourceTree = "<group>"; };
-		F71325AB293E1A8800B7A73A /* libCmTraceParser.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; path = libCmTraceParser.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
 		F71325AF293E3CA500B7A73A /* DetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailViewController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -67,7 +51,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F71325AC293E1A8800B7A73A /* libCmTraceParser.dylib in Frameworks */,
+				F71325B2293E1A8800B7A73A /* CmTraceParser in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -106,7 +90,6 @@
 		DF6E838C25912E8F00A96422 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				F71325AB293E1A8800B7A73A /* libCmTraceParser.dylib */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -149,7 +132,6 @@
 				DF4ED415258347FB009FCA87 /* Sources */,
 				DF4ED416258347FB009FCA87 /* Frameworks */,
 				DF4ED417258347FB009FCA87 /* Resources */,
-				F71325AE293E1A8800B7A73A /* Embed Libraries */,
 			);
 			buildRules = (
 			);
@@ -157,6 +139,7 @@
 			);
 			name = CmTrace;
 			packageProductDependencies = (
+				F71325B1293E1A8800B7A73A /* CmTraceParser */,
 			);
 			productName = CmTrace2;
 			productReference = DF4ED419258347FB009FCA87 /* CmTrace.app */;
@@ -186,6 +169,7 @@
 			);
 			mainGroup = DF4ED410258347FB009FCA87;
 			packageReferences = (
+				F71325B3293E1A8800B7A73A /* XCLocalSwiftPackageReference "../CmTraceParser" */,
 			);
 			productRefGroup = DF4ED41A258347FB009FCA87 /* Products */;
 			projectDirPath = "";
@@ -295,7 +279,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -351,7 +335,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = NO;
@@ -435,6 +419,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F71325B3293E1A8800B7A73A /* XCLocalSwiftPackageReference "../CmTraceParser" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../CmTraceParser;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F71325B1293E1A8800B7A73A /* CmTraceParser */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CmTraceParser;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = DF4ED411258347FB009FCA87 /* Project object */;
 }

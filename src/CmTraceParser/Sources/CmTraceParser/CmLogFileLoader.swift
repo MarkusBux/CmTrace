@@ -8,9 +8,9 @@
 
 import Foundation
 
-public class CmLogFileLoader {
+public struct CmLogFileLoader: Sendable {
     
-    private var parserRegistry: any ParserRegistryProtocol
+    private let parserRegistry: any ParserRegistryProtocol
     
     public init() {
         self.parserRegistry = ParserRegistry([CmTraceParser(), CmTraceParser2()])
@@ -21,9 +21,12 @@ public class CmLogFileLoader {
     }
         
     /// Handler instance using the default parserRegistry
-    public static let Default = CmLogFileLoader()
+    public static let `default` = CmLogFileLoader()
     
-    public func ParseFile(_ file: URL) async throws -> [LogEntry] {
+    /// Reads the file, picks a matching parser and returns the parsed entries.
+    ///
+    /// - Throws: `LogFileLoaderError.noValidParserForContentFound` if no parser can handle the content
+    public func parse(fileAt file: URL) async throws -> [LogEntry] {
         let fileContent = try await readFileContent(from: file)
         
         guard let parser = parserRegistry.getParser(for: fileContent) else {

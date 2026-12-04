@@ -6,13 +6,14 @@
 //
 
 import Cocoa
+import CmTraceParser
 
 class TableViewViewController: NSViewController {
     // MARK: - Interface Builder
     @IBOutlet var tableView: NSTableView!
     
     // MARK: - View Constants and variables
-    private var dataStore:CmLogItems = CmLogItems()
+    private var dataStore = LogStore()
     private var appDelegate = { NSApp.delegate as! AppDelegate }()
     
     private let warningImage = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "")!
@@ -64,14 +65,12 @@ class TableViewViewController: NSViewController {
         p!.totalFileCount = files.count
         p!.processedFileCount = 0
 
-        Task.detached(priority: .high) {
-            await self.dataStore.loadFileEntries(for: files, onFileProcessed: { url in
-                Task {
-                        await self.increaseFileProcessedCount(p!)
-                }
-            })
+        Task {
+            for await _ in dataStore.load(files) {
+                p!.processedFileCount += 1
+            }
 
-            await self.resetFormAfterLoad(p!)
+            resetFormAfterLoad(p!)
         }
         
     }
@@ -87,11 +86,6 @@ class TableViewViewController: NSViewController {
             wc.searchTextField.stringValue = ""
             self.dismiss(controller)
         }
-    }
-    
-    @MainActor
-    private func increaseFileProcessedCount(_ controller : ProgressViewController) {
-        controller.processedFileCount += 1
     }
     
     /// Filters the current table for the given search text
@@ -117,11 +111,11 @@ extension TableViewViewController {
         }
         
         var subTitle = dataStore.loadedFiles.count == 1 ?
-            "File: \(dataStore.loadedFiles[0].lastPathComponent) (\(String(describing: self.dataStore.totalEntriesCount.formattedWithSeparator)) entries)" :
-            "\(dataStore.loadedFiles.count) files loaded (\(String(describing: self.dataStore.totalEntriesCount.formattedWithSeparator)) entries)"
+            "File: \(dataStore.loadedFiles[0].lastPathComponent) (\(dataStore.totalEntriesCount.formatted(.number)) entries)" :
+            "\(dataStore.loadedFiles.count) files loaded (\(dataStore.totalEntriesCount.formatted(.number)) entries)"
         
         if withFilteredValue {
-            subTitle += " (Filtered: \(self.dataStore.entries.count.formattedWithSeparator))"
+            subTitle += " (Filtered: \(self.dataStore.entries.count.formatted(.number)))"
         }
         
         self.view.window?.subtitle = subTitle
@@ -149,8 +143,10 @@ extension TableViewViewController: NSTableViewDataSource {
     }
     
     fileprivate func sortTableByLastAppliedSortDescriptor () {
-        let sD = tableView.sortDescriptors[0]
-        dataStore.sort(by: sD.key!, asc: sD.ascending)
+        if let descriptor = tableView.sortDescriptors.first,
+           let column = descriptor.key.flatMap(LogStore.SortColumn.init(rawValue:)) {
+            dataStore.sort(by: column, ascending: descriptor.ascending)
+        }
         reloadTableViewAndKeepSelection()
     }
 }
@@ -172,7 +168,7 @@ extension TableViewViewController: NSTableViewDelegate {
         let rowData = dataStore.entries[row]
         
         if cellView.identifier!.rawValue == "type" {
-            if let (image, tintColor) = getLogTypeCellViewImageAndTintColor(for: rowData.logLevel, message: rowData.message) {
+            if let (image, tintColor) = getLogTypeCellViewImageAndTintColor(for: rowData) {
                 cellView.imageView?.image = image
                 cellView.imageView?.contentTintColor = tintColor
             } else {
@@ -183,13 +179,13 @@ extension TableViewViewController: NSTableViewDelegate {
                 case "message":
                     // Workaround for only displaying the first line of the message within the cell.
                     // Detailview will display the whole message
-                    cellView.textField!.stringValue = rowData.message.components(separatedBy: .newlines)[0]
+                    cellView.textField!.stringValue = rowData.firstLine
                     break
                 case "timestamp":
                     cellView.textField!.stringValue = dateFormatter.string(from: rowData.timestamp)
                     break
                 case "correlationId":
-                    cellView.textField!.stringValue = rowData.operationId ?? ""
+                    cellView.textField!.stringValue = rowData.operationId.map { String($0) } ?? ""
                     break
                 case "component":
                     cellView.textField!.stringValue = rowData.component ?? ""
@@ -203,22 +199,12 @@ extension TableViewViewController: NSTableViewDelegate {
         return cellView
     }
     
-    private func getLogTypeCellViewImageAndTintColor(for logLevel: LogItem.LogLevel, message:String) -> (NSImage, NSColor)? {
-        if logLevel == .Error
-            || (highLightErrorMesssages &&
-                    (message.localizedCaseInsensitiveContains("error")
-                        || message.localizedCaseInsensitiveContains("fail")
-                    )
-            ){
+    private func getLogTypeCellViewImageAndTintColor(for item: LogItem) -> (NSImage, NSColor)? {
+        if item.logLevel == .error || (highLightErrorMesssages && item.isErrorLike) {
             return (errorImage, .systemRed)
-            
-        } else if logLevel == .Warning
-                    || (highLightWarningMesssages &&
-                            message.localizedCaseInsensitiveContains("warn")
-                    ){
-             return (warningImage, .systemYellow)
-        }
-        else {
+        } else if item.logLevel == .warning || (highLightWarningMesssages && item.isWarningLike) {
+            return (warningImage, .systemYellow)
+        } else {
             return nil
         }
     }

@@ -6,35 +6,33 @@
 //
 
 import Foundation
+import Synchronization
 
-public class ParserRegistry: ParserRegistryProtocol {
+public final class ParserRegistry: ParserRegistryProtocol {
     
-    private var parsers:[any LogFileParser] = []
+    private let parsers = Mutex<[any LogFileParser]>([])
     
     public init(){}
     
     public init(_ parser : any LogFileParser) {
-        parsers.append(parser)
+        parsers.withLock { $0.append(parser) }
     }
     
     public init(_ parsers : [any LogFileParser]) {
-        self.parsers.append(contentsOf: parsers)
+        self.parsers.withLock { $0.append(contentsOf: parsers) }
     }
     
     public func getParser(for content: String) -> (any LogFileParser)? {
-        for parser in parsers {
-            guard parser.canParse(content) else { continue }
-            
-            return parser
-        }
-        
-        return nil
+        // Copy the (small) list so the lock is not held while the content is inspected
+        let current = parsers.withLock { $0 }
+        return current.first { $0.canParse(content) }
     }
     
     public func registerParser(_ parser: any LogFileParser) {
-        if !parsers.contains(where: { p in type(of: p) == type(of: parser) })
-        {
-            parsers.append(parser)
+        parsers.withLock { parsers in
+            if !parsers.contains(where: { type(of: $0) == type(of: parser) }) {
+                parsers.append(parser)
+            }
         }
     }
 }

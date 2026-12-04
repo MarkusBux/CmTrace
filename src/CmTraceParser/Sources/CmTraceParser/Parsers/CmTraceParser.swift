@@ -42,7 +42,7 @@ public struct CmTraceParser: LogFileParser {
         if let match = line.firstMatch(of: pattern) {
             let message = match.output.Message ?? ""
             let threadId = match.output.TID.flatMap { Int($0) } ?? 0
-            let type = match.output.Type.flatMap { Int($0) }.flatMap { LogEntry.Severity(rawValue: $0) } ?? LogEntry.Severity.Unknown
+            let type = match.output.Type.flatMap { Int($0) }.flatMap { LogEntry.Severity(rawValue: $0) } ?? LogEntry.Severity.unknown
             let component = match.output.Component ?? ""
             let context = match.output.Context ?? ""
             let file = match.output.Reference ?? ""

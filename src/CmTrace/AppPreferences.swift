@@ -10,7 +10,7 @@ import os
 
 /// Application preferences
 class AppPreferences {
-    let logger = Logger(subsystem: Bundle.main.bundleIdentifier! , category: "\(AppPreferences.self)")
+    let logger = Logger.appPreferences
     
     private let userDefaults = UserDefaults.standard
     

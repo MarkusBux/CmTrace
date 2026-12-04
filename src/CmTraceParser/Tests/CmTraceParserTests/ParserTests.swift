@@ -50,7 +50,7 @@ struct ParsingTests {
         let first = try #require(entries.first)
         #expect(first.message == "Successfully")
         #expect(first.threadId == 153)
-        #expect(first.logLevel == .Information)
+        #expect(first.logLevel == .information)
         #expect(first.component == "SMS_SERVICE_CONNECTOR_GenericDownloadWorker")
         // No offset in the time attribute: interpreted as local time.
         let expected = TestSupport.local(2022, 11, 29, 13, 59, 35, millis: 672)
@@ -77,8 +77,8 @@ struct ParsingTests {
     @Test func data3EmptyMessageAndSeverity() async {
         let entries = await TestSupport.parse(MockData.Data3)
         #expect(entries[0].message == "")
-        #expect(entries[0].logLevel == .Information)
-        #expect(entries[1].logLevel == .Error)
+        #expect(entries[0].logLevel == .information)
+        #expect(entries[1].logLevel == .error)
         #expect(entries[1].threadId == 14)
     }
 
@@ -109,7 +109,7 @@ struct ParsingTests {
         #expect(first.message == "This is some dummy test]LOG]!><time=\"00:00:13.4128412\" date=\"11-30-2022\" component=\"Microsoft.ConfigurationManager.AdminService\" context=\"\" type=\"1\" thread=\"12\" file=\"\">")
         #expect(first.timestamp == Date(timeIntervalSince1970: 0))
         #expect(first.component == nil)
-        #expect(first.logLevel == .Information)
+        #expect(first.logLevel == .information)
     }
 
     @Test func cmTraceParser2AppliesMinuteOffset() async throws {
@@ -120,7 +120,7 @@ struct ParsingTests {
         #expect(abs(first.timestamp.timeIntervalSince(expected)) < 0.01)
         #expect(first.component == "SMS_COLLECTION_EVALUATOR")
         #expect(first.threadId == 4844)
-        #expect(first.logLevel == .Information)
+        #expect(first.logLevel == .information)
         #expect(first.message == "SQL>>>>> Done. ") // trailing space: greedy capture before `\s{1,2}`
     }
 
@@ -159,7 +159,7 @@ struct RegistryAndLoaderTests {
         try MockData.Data2.write(to: url, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        let entries = try await CmLogFileLoader.Default.ParseFile(url)
+        let entries = try await CmLogFileLoader.default.parse(fileAt: url)
         #expect(entries.count == 17)
     }
 
@@ -177,7 +177,7 @@ struct RegistryAndLoaderTests {
         try data.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        let entries = try await CmLogFileLoader.Default.ParseFile(url)
+        let entries = try await CmLogFileLoader.default.parse(fileAt: url)
         #expect(entries.count == 8)
         #expect(entries.first?.message == "Successfully")
     }
@@ -188,7 +188,7 @@ struct RegistryAndLoaderTests {
         defer { try? FileManager.default.removeItem(at: url) }
 
         await #expect(throws: (any Error).self) {
-            _ = try await CmLogFileLoader.Default.ParseFile(url)
+            _ = try await CmLogFileLoader.default.parse(fileAt: url)
         }
     }
 }

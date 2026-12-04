@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 
 @main
 class AppDelegate: NSObject, NSApplicationDelegate {
-    let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "\(AppDelegate.self)")
+    let logger = Logger.appDelegate
     
     @IBOutlet weak var highlightErrorMenuItem: NSMenuItem!
     @IBOutlet weak var highlightWarningMenuItem: NSMenuItem!

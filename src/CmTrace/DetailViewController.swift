@@ -7,6 +7,7 @@
 
 import Foundation
 import Cocoa
+import CmTraceParser
 
 class DetailViewController: NSViewController {
     
@@ -24,51 +25,13 @@ class DetailViewController: NSViewController {
         setSeverity(item.logLevel)
     }
     
-    private func setSeverity(_ logLevel: LogItem.LogLevel?) {
-        guard let severity = logLevel else {return}
-        
-        switch severity{
-            case .Information:
-                self.severityLabel.drawsBackground = true
-                self.severityLabel.backgroundColor = .systemBlue
-                self.logLevel =  "Information"
-            case .Error:
-                self.severityLabel.drawsBackground = true
-                self.severityLabel.backgroundColor = .systemRed
-                self.logLevel =  "Error"
-            case .Warning:
-                self.severityLabel.drawsBackground = true
-                self.severityLabel.backgroundColor = .systemYellow
-                self.logLevel =  "Warning"
-            default:
-                self.severityLabel.drawsBackground = false
-                self.logLevel = "N/A"
+    private func setSeverity(_ severity: LogItem.LogLevel) {
+        if let color = severity.color {
+            severityLabel.drawsBackground = true
+            severityLabel.backgroundColor = color
+        } else {
+            severityLabel.drawsBackground = false
         }
+        logLevel = severity.description
     }
-}
-
-class SeverityTransformer : ValueTransformer {
-    
-    override func valueClassForBinding(_ binding: NSBindingName) -> AnyClass? {
-        return NSString.self
-    }
-    
-    override func transformedValue(_ value: Any?) -> Any? {
-        guard let severity = value as? LogItem.LogLevel else {return nil}
-        
-        switch severity{
-            case .Information:
-                return "Information"
-            case .Error:
-                return "Error"
-            case .Warning:
-                return "Warning"
-            default:
-                return nil
-        }
-    }
-}
-
-extension NSValueTransformerName {
-    static let severityTransformerName = NSValueTransformerName("SeverityTransformer")
 }

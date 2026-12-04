@@ -9,7 +9,6 @@ import Foundation
 
 public struct CmTraceParser2: LogFileParser {
    
-    static let checkPattern = /\s{1,2}\$\$\<.*\>/.ignoresCase()
     typealias Pattern = Regex<(Substring, Message: Substring, Component: Substring, Timestamp: Substring, Offset: Substring, TID: Substring)>
     static func makePattern() -> Pattern {
         /^(?<Message>.*)\s{1,2}\$\$\<(?<Component>.*?)\><(?<Timestamp>.*?)(?<Offset>[-+]\d{1,3})\><thread=(?<TID>\d+).*\>/.ignoresCase().dotMatchesNewlines()
@@ -21,7 +20,8 @@ public struct CmTraceParser2: LogFileParser {
     public func canParse(_ content: String) -> Bool {
         // Only the first three lines are inspected; `maxSplits` avoids splitting the whole content.
         let head = content.split(maxSplits: 3, omittingEmptySubsequences: true, whereSeparator: \.isNewline).prefix(3)
-        return head.contains { $0.firstMatch(of: Self.checkPattern) != nil }
+        let checkPattern = /\s{1,2}\$\$\<.*\>/.ignoresCase()
+        return head.contains { $0.firstMatch(of: checkPattern) != nil }
     }
     
     
@@ -40,7 +40,7 @@ public struct CmTraceParser2: LogFileParser {
         if let match = line.firstMatch(of: pattern) {
             let message = match.output.Message
             let threadId = Int(match.output.TID) ?? 0
-            let type = LogEntry.Severity.Information
+            let type = LogEntry.Severity.information
             let component = match.output.Component
             
             // `Timestamp` looks like `11-30-2022 01:03:34.174`

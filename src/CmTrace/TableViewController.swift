@@ -1,23 +1,39 @@
 //
-//  ViewController.swift
+//  TableViewController.swift
 //  CmTrace2
 //
 //  Created by Markus Bux on 16.12.20.
 //
 
 import Cocoa
+import CmTraceParser
 
-class TableViewViewController: NSViewController {
+/// Table header that fills its bounds with an opaque color before drawing, so rows
+/// scrolling underneath it (macOS 26 floating header) are never visible through it.
+private final class OpaqueTableHeaderView: NSTableHeaderView {
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.windowBackgroundColor.setFill()
+        bounds.fill()
+        super.draw(dirtyRect)
+    }
+}
+
+class TableViewController: NSViewController {
     // MARK: - Interface Builder
     @IBOutlet var tableView: NSTableView!
     
     // MARK: - View Constants and variables
-    private var dataStore:CmLogItems = CmLogItems()
-    private var appDelegate = { NSApp.delegate as! AppDelegate }()
+    private let dataStore = LogStore()
     
-    private let warningImage = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "")!
-    private let errorImage = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "")!
-    private let dateFormatter:DateFormatter = (NSApp.delegate as! AppDelegate).defaultDateTimeFormater
+    private let warningImage = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "")
+    private let errorImage = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "")
+    
+    /// Timestamp format used in the table, e.g. `2022-11-30 00:00:57.694`
+    private static let timestampFormat = Date.VerbatimFormatStyle(
+        format: "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits).\(secondFraction: .fractional(3))",
+        locale: .current,
+        timeZone: .current,
+        calendar: .current)
 
     var presentOpenFileDialogOnLoad = false
     var highLightErrorMesssages = false {
@@ -40,15 +56,22 @@ class TableViewViewController: NSViewController {
         
         // make sure the default sort direction is asc for timestamp
         tableView.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: true)]
+
+        // macOS 26 lets rows scroll translucently behind the column header and AppKit has no
+        // public API to turn that off, so swap in a header that paints an opaque background.
+        if let header = tableView.headerView {
+            tableView.headerView = OpaqueTableHeaderView(frame: header.frame)
+        }
     }
     
     override func viewDidAppear() {
+        super.viewDidAppear()
         tableView.rowSizeStyle = .small
-        if presentOpenFileDialogOnLoad && !dataStore.hasLoadedData {
-            let p = appDelegate.openLogFilePanel
-            p.beginSheetModal(for: view.window!) { (response) in
+        if presentOpenFileDialogOnLoad && !dataStore.hasLoadedData, let window = view.window {
+            let p = NSOpenPanel.logFilePanel
+            p.beginSheetModal(for: window) { [weak self] (response) in
                 guard response == NSApplication.ModalResponse.OK else { return }
-                self.loadFiles(p.urls)
+                self?.loadFiles(p.urls)
             }
         }
     }
@@ -57,23 +80,20 @@ class TableViewViewController: NSViewController {
     ///
     /// - parameter files: The array of files to load
     func loadFiles(_ files:[URL]) {
-        let p = NSStoryboard.main?.instantiateController(withIdentifier: NSStoryboard.SceneIdentifier("progressController")) as? ProgressViewController
+        guard let progressController = NSStoryboard.main?.instantiateController(withIdentifier: NSStoryboard.SceneIdentifier("progressController")) as? ProgressViewController else { return }
         
-        self.presentAsSheet(p!)
+        presentAsSheet(progressController)
         
-        p!.totalFileCount = files.count
-        p!.processedFileCount = 0
+        progressController.totalFileCount = files.count
+        progressController.processedFileCount = 0
 
-        Task.detached(priority: .high) {
-            await self.dataStore.loadFileEntries(for: files, onFileProcessed: { url in
-                Task {
-                        await self.increaseFileProcessedCount(p!)
-                }
-            })
+        Task {
+            for await _ in dataStore.load(files) {
+                progressController.processedFileCount += 1
+            }
 
-            await self.resetFormAfterLoad(p!)
+            resetFormAfterLoad(progressController)
         }
-        
     }
     
     private func resetFormAfterLoad(_ controller : ProgressViewController) {
@@ -85,13 +105,8 @@ class TableViewViewController: NSViewController {
         // update the toolbars and dismiss the progress view
         if let wc = self.view.window?.windowController as? WindowController {
             wc.searchTextField.stringValue = ""
-            self.dismiss(controller)
         }
-    }
-    
-    @MainActor
-    private func increaseFileProcessedCount(_ controller : ProgressViewController) {
-        controller.processedFileCount += 1
+        dismiss(controller)
     }
     
     /// Filters the current table for the given search text
@@ -106,7 +121,7 @@ class TableViewViewController: NSViewController {
 }
 
 // MARK: - Private helpers
-extension TableViewViewController {
+extension TableViewController {
     /// Sets the window title and subtitle based on the informatione provided via the view model
     ///
     /// - parameter withFilteredValue: If `true` and a filter is applied, add information about the filtered and displayed entries
@@ -117,29 +132,28 @@ extension TableViewViewController {
         }
         
         var subTitle = dataStore.loadedFiles.count == 1 ?
-            "File: \(dataStore.loadedFiles[0].lastPathComponent) (\(String(describing: self.dataStore.totalEntriesCount.formattedWithSeparator)) entries)" :
-            "\(dataStore.loadedFiles.count) files loaded (\(String(describing: self.dataStore.totalEntriesCount.formattedWithSeparator)) entries)"
+            "File: \(dataStore.loadedFiles[0].lastPathComponent) (\(dataStore.totalEntriesCount.formatted(.number)) entries)" :
+            "\(dataStore.loadedFiles.count) files loaded (\(dataStore.totalEntriesCount.formatted(.number)) entries)"
         
         if withFilteredValue {
-            subTitle += " (Filtered: \(self.dataStore.entries.count.formattedWithSeparator))"
+            subTitle += " (Filtered: \(self.dataStore.entries.count.formatted(.number)))"
         }
         
         self.view.window?.subtitle = subTitle
     }
 
-    @MainActor
     /// Reloads the table view and keeps the current selection
     private func reloadTableViewAndKeepSelection() {
         let selection = tableView.selectedRowIndexes
         tableView.reloadData()
-        if let maxIndex = selection.max(), dataStore.entries.count >= maxIndex {
+        if let maxIndex = selection.max(), maxIndex < dataStore.entries.count {
             tableView.selectRowIndexes(selection, byExtendingSelection: false)
         }
     }
 }
 
 // MARK: - TableView DataSource
-extension TableViewViewController: NSTableViewDataSource {
+extension TableViewController: NSTableViewDataSource {
     func numberOfRows(in tableView: NSTableView) -> Int {
         dataStore.entries.count
     }
@@ -149,76 +163,64 @@ extension TableViewViewController: NSTableViewDataSource {
     }
     
     fileprivate func sortTableByLastAppliedSortDescriptor () {
-        let sD = tableView.sortDescriptors[0]
-        dataStore.sort(by: sD.key!, asc: sD.ascending)
+        if let descriptor = tableView.sortDescriptors.first,
+           let column = descriptor.key.flatMap(LogStore.SortColumn.init(rawValue:)) {
+            dataStore.sort(by: column, ascending: descriptor.ascending)
+        }
         reloadTableViewAndKeepSelection()
     }
 }
 
 // MARK: - TableView Delegate
-extension TableViewViewController: NSTableViewDelegate {
+extension TableViewController: NSTableViewDelegate {
     func tableViewSelectionDidChange(_ notification: Notification) {
-        guard tableView.selectedRow != -1 else { return }
-        guard let splitViewController = parent as? NSSplitViewController else { return }
-        
-        guard let detailViewController = splitViewController.children[1] as? DetailViewController else {return}
-        detailViewController.displayLogItem(dataStore.entries[tableView.selectedRow])
+        let row = tableView.selectedRow
+        guard dataStore.entries.indices.contains(row) else { return }
+        guard let splitViewController = parent as? NSSplitViewController,
+              splitViewController.children.count > 1,
+              let detailViewController = splitViewController.children[1] as? DetailViewController else { return }
+        detailViewController.displayLogItem(dataStore.entries[row])
     }
     
     
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        guard let cellView = tableView.makeView(withIdentifier: tableColumn!.identifier, owner: tableView) as? NSTableCellView else { return nil }
+        guard let tableColumn,
+              dataStore.entries.indices.contains(row),
+              let cellView = tableView.makeView(withIdentifier: tableColumn.identifier, owner: tableView) as? NSTableCellView else { return nil }
         
         let rowData = dataStore.entries[row]
         
-        if cellView.identifier!.rawValue == "type" {
-            if let (image, tintColor) = getLogTypeCellViewImageAndTintColor(for: rowData.logLevel, message: rowData.message) {
-                cellView.imageView?.image = image
-                cellView.imageView?.contentTintColor = tintColor
-            } else {
-                cellView.imageView?.image = nil
-            }
-        } else {
-            switch tableColumn!.identifier.rawValue {
-                case "message":
-                    // Workaround for only displaying the first line of the message within the cell.
-                    // Detailview will display the whole message
-                    cellView.textField!.stringValue = rowData.message.components(separatedBy: .newlines)[0]
-                    break
-                case "timestamp":
-                    cellView.textField!.stringValue = dateFormatter.string(from: rowData.timestamp)
-                    break
-                case "correlationId":
-                    cellView.textField!.stringValue = rowData.operationId ?? ""
-                    break
-                case "component":
-                    cellView.textField!.stringValue = rowData.component ?? ""
-                    break
-                default:
-                    cellView.textField?.stringValue = ""
-                    break
-            }
+        switch tableColumn.identifier.rawValue {
+            case "type":
+                if let (image, tintColor) = getLogTypeCellViewImageAndTintColor(for: rowData) {
+                    cellView.imageView?.image = image
+                    cellView.imageView?.contentTintColor = tintColor
+                } else {
+                    cellView.imageView?.image = nil
+                }
+            case "message":
+                // Workaround for only displaying the first line of the message within the cell.
+                // Detailview will display the whole message
+                cellView.textField?.stringValue = rowData.firstLine
+            case "timestamp":
+                cellView.textField?.stringValue = rowData.timestamp.formatted(Self.timestampFormat)
+            case "correlationId":
+                cellView.textField?.stringValue = rowData.operationId.map { String($0) } ?? ""
+            case "component":
+                cellView.textField?.stringValue = rowData.component ?? ""
+            default:
+                cellView.textField?.stringValue = ""
         }
 
         return cellView
     }
     
-    private func getLogTypeCellViewImageAndTintColor(for logLevel: LogItem.LogLevel, message:String) -> (NSImage, NSColor)? {
-        if logLevel == .Error
-            || (highLightErrorMesssages &&
-                    (message.localizedCaseInsensitiveContains("error")
-                        || message.localizedCaseInsensitiveContains("fail")
-                    )
-            ){
+    private func getLogTypeCellViewImageAndTintColor(for item: LogItem) -> (NSImage?, NSColor)? {
+        if item.logLevel == .error || (highLightErrorMesssages && item.isErrorLike) {
             return (errorImage, .systemRed)
-            
-        } else if logLevel == .Warning
-                    || (highLightWarningMesssages &&
-                            message.localizedCaseInsensitiveContains("warn")
-                    ){
-             return (warningImage, .systemYellow)
-        }
-        else {
+        } else if item.logLevel == .warning || (highLightWarningMesssages && item.isWarningLike) {
+            return (warningImage, .systemYellow)
+        } else {
             return nil
         }
     }

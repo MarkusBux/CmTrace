@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 
 @main
 class AppDelegate: NSObject, NSApplicationDelegate {
-    let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "\(AppDelegate.self)")
+    private let logger = Logger.appDelegate
     
     @IBOutlet weak var highlightErrorMenuItem: NSMenuItem!
     @IBOutlet weak var highlightWarningMenuItem: NSMenuItem!
@@ -25,19 +25,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowControllers:[WindowController] = []
     
     
-    override init() {
-        super.init()
-    }
-    
-    func applicationDidFinishLaunching(_ aNotification: Notification) {
-        // Insert code here to initialize your application
-    }
-    
-    func applicationWillTerminate(_ aNotification: Notification) {
-        // Insert code here to tear down your application
-    }
-    
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+    
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         true
     }
     
@@ -58,8 +50,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     @IBAction func openDocument(_ sender:Any?) {
-        let p = openLogFilePanel
-        p.beginSheetModal(for: NSApp.mainWindow!) { result in
+        let p = NSOpenPanel.logFilePanel
+        let handleResult = { (result: NSApplication.ModalResponse) in
             guard result == NSApplication.ModalResponse.OK else { return }
             
             for url in p.urls {
@@ -67,11 +59,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             self.openFilesWithMainWindow(p.urls)
         }
+        
+        if let window = NSApp.mainWindow {
+            p.beginSheetModal(for: window, completionHandler: handleResult)
+        } else {
+            handleResult(p.runModal())
+        }
     }
     
     func application(_ sender: NSApplication, openFiles filenames: [String]) {
         logger.debug("Try to open: '\(filenames)'")
-        let urls = filenames.compactMap({URL(fileURLWithPath: $0)})
+        let urls = filenames.map { URL(fileURLWithPath: $0) }
         guard urls.count > 0 else {
             logger.error("Could not convert any filename to a valid URL!")
             return
@@ -81,7 +79,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     private func openFilesWithMainWindow(_ files:[URL]) {
         guard let splitController = NSApp.mainWindow?.contentViewController as? NSSplitViewController else { return }
-        guard let contentController = splitController.children[0] as? TableViewViewController else { return }
+        guard let contentController = splitController.children[0] as? TableViewController else { return }
         contentController.loadFiles(files)
     }
     
@@ -92,24 +90,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 
-extension AppDelegate {
-    /// Default DateTime Formatter
-    var defaultDateTimeFormater: DateFormatter {
-        let f = DateFormatter()
-        f.locale = Locale.current
-        f.calendar = Calendar.current
-        f.timeZone = TimeZone.current
-        f.dateFormat = "yyyy-MM-dd HH:mm:ss.sss"
-        return f
-    }
-    
+extension NSOpenPanel {
     /// Shared preconfigured NSOpenPanel
-    var openLogFilePanel:NSOpenPanel {
+    static var logFilePanel: NSOpenPanel {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = true
         p.canChooseDirectories = false
         p.canChooseFiles = true
-        p.allowedContentTypes = [.log]
+        // `.lo_` is used by CM for rolled-over log files
+        p.allowedContentTypes = [.log] + (UTType(filenameExtension: "lo_").map { [$0] } ?? [])
         return p
     }
 }

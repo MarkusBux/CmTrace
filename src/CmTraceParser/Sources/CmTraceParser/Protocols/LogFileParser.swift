@@ -7,7 +7,7 @@
 
 import Foundation
 
-public protocol LogFileParser{
+public protocol LogFileParser: Sendable {
     func canParse(_ content: String) -> Bool
     func parse(_ content: String) async -> [LogEntry]
 }

@@ -9,8 +9,9 @@ import Foundation
 import os
 
 /// Application preferences
-class AppPreferences {
-    let logger = Logger(subsystem: Bundle.main.bundleIdentifier! , category: "\(AppPreferences.self)")
+@MainActor
+final class AppPreferences {
+    private let logger = Logger.appPreferences
     
     private let userDefaults = UserDefaults.standard
     
@@ -21,9 +22,14 @@ class AppPreferences {
     }
     
     /// Shared default instance of the preferences
-    private (set) static var shared = AppPreferences()
+    static let shared = AppPreferences()
     
     private init() {
+        userDefaults.register(defaults: [
+            AppPreferenceValues.highlightWarningMessages.rawValue: false,
+            AppPreferenceValues.highlightErrorMessages.rawValue: false,
+            AppPreferenceValues.presentOpenFileDialogOnLoad.rawValue: false,
+        ])
         highlightErrorMessages = userDefaults.bool(forKey: AppPreferenceValues.highlightErrorMessages.rawValue)
         highlightWarningMessages = userDefaults.bool(forKey: AppPreferenceValues.highlightWarningMessages.rawValue)
         presentOpenFileDialogOnLoad = userDefaults.bool(forKey: AppPreferenceValues.presentOpenFileDialogOnLoad.rawValue)

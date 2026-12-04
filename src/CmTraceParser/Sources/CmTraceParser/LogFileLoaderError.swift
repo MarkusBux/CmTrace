@@ -6,6 +6,6 @@
 //
 
 import Foundation
-enum LogFileLoaderError:Error {
+public enum LogFileLoaderError: Error {
     case noValidParserForContentFound
 }

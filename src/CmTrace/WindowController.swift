@@ -14,9 +14,9 @@ class WindowController: NSWindowController, NSWindowDelegate {
     @IBOutlet var highlightError: NSButton!
     
     /// Currently loaded view controllers
-    private lazy var tableViewController:TableViewViewController! = { splitViewController.children[0] as! TableViewViewController }()
-    private lazy var detailViewController:NSViewController! = { splitViewController.children[1] }()
     private lazy var splitViewController: NSSplitViewController = { self.contentViewController as! NSSplitViewController }()
+    private lazy var tableViewController: TableViewController = { splitViewController.children[0] as! TableViewController }()
+    private lazy var detailViewController: NSViewController = { splitViewController.children[1] }()
     
     private let errorIconOn = "xmark.octagon.fill"
     private let errorIconOff = "xmark.octagon"
@@ -37,7 +37,7 @@ class WindowController: NSWindowController, NSWindowDelegate {
 
     
     /// Shortcut to the Application Delegate
-    private var appDelegate:AppDelegate! = {(NSApp.delegate as! AppDelegate)}()
+    private var appDelegate: AppDelegate? { NSApp.delegate as? AppDelegate }
     
     /// Internal window state for highlight error messages
     ///
@@ -46,11 +46,11 @@ class WindowController: NSWindowController, NSWindowDelegate {
         didSet {
             tableViewController.highLightErrorMesssages = currentErrorState == .on
             highlightError.state = currentErrorState
-            appDelegate.highlightErrorMenuItem.state = currentErrorState
+            appDelegate?.highlightErrorMenuItem.state = currentErrorState
             
             guard let tb = touchBar else { return }
             guard let tbb = tb.item(forIdentifier: .highlightError)?.view as? NSButton else { return }
-            tbb.image = NSImage(systemSymbolName: currentErrorState == .on ? errorIconOn : errorIconOff, accessibilityDescription: nil)!
+            tbb.image = NSImage(systemSymbolName: currentErrorState == .on ? errorIconOn : errorIconOff, accessibilityDescription: nil)
             tbb.bezelColor = currentErrorState == .on ? .systemRed : .clear
         }
     }
@@ -63,11 +63,11 @@ class WindowController: NSWindowController, NSWindowDelegate {
         didSet {
             tableViewController.highLightWarningMesssages = currentWarningState == .on
             hightlightWarning.state = currentWarningState
-            appDelegate.highlightWarningMenuItem.state = currentWarningState
+            appDelegate?.highlightWarningMenuItem.state = currentWarningState
             
             guard let tb = touchBar else { return }
             guard let tbb = tb.item(forIdentifier: .highlightWarning)?.view as? NSButton else { return }
-            tbb.image = NSImage(systemSymbolName: currentWarningState == .on ? warningIconOn : warningIconOff, accessibilityDescription: nil)!
+            tbb.image = NSImage(systemSymbolName: currentWarningState == .on ? warningIconOn : warningIconOff, accessibilityDescription: nil)
             tbb.bezelColor = currentWarningState == .on ? .systemYellow : .clear
 
         }
@@ -86,19 +86,17 @@ class WindowController: NSWindowController, NSWindowDelegate {
     }
     
     @IBAction func highlightErrorMessagesClicked(_ sender: Any) {
-        //if currentErrorState == .on { currentErrorState = .off } else { currentErrorState = .on }
-        currentErrorState = currentErrorState.toogledOnOff()
+        currentErrorState.toggle()
     }
     
     @IBAction func highlightWarningMessagesClicked(_ sender: Any) {
-        //if currentWarningState == .on { currentWarningState = .off } else { currentWarningState = .on }
-        currentWarningState = currentWarningState.toogledOnOff()
+        currentWarningState.toggle()
     }
     
     @IBAction func collapseDetailViewToogle(_ sender: Any) {
         guard let detailSplitItem = splitViewController.splitViewItem(for: detailViewController) else { return }
         detailSplitItem.animator().isCollapsed.toggle()
-        appDelegate.detailViewMenuItem.title = detailSplitItem.isCollapsed ? "Show Detail View" : "Hide Detail View"
+        appDelegate?.detailViewMenuItem.title = detailSplitItem.isCollapsed ? "Show Detail View" : "Hide Detail View"
     }
     
     
@@ -118,13 +116,13 @@ class WindowController: NSWindowController, NSWindowDelegate {
     
     func windowWillClose(_ notification: Notification) {
         // Remove itself from the application delegates window controller array
-        appDelegate.removeWindowController(self)
+        appDelegate?.removeWindowController(self)
     }
     
     func windowDidBecomeMain(_ notification: Notification) {
         // Update the MenuItem state to reflect the current state for highlighting
-        appDelegate.highlightErrorMenuItem.state = currentErrorState
-        appDelegate.highlightWarningMenuItem.state = currentWarningState
+        appDelegate?.highlightErrorMenuItem.state = currentErrorState
+        appDelegate?.highlightWarningMenuItem.state = currentWarningState
     }
 
 }
@@ -192,26 +190,16 @@ extension NSPasteboard {
     
     /// Reads the `URLs`s from the pasteboard with a valid log extension
     fileprivate func readValidLogFileUrls() -> [URL]? {
-        guard let items = readObjects(forClasses: [NSURL.self], options: pasteboardReadOptions), items.count > 0 else { return nil }
-        var files = [URL]()
-        for item in items {
-            if let url = item as? URL, url.hasValidLogPathExtension {
-                files.append(url)
-            }
-        }
-        guard files.count > 0 else { return nil }
-        
-        return files
+        guard let items = readObjects(forClasses: [NSURL.self], options: pasteboardReadOptions) else { return nil }
+        let files = items.compactMap { $0 as? URL }.filter(\.hasValidLogPathExtension)
+        return files.isEmpty ? nil : files
     }
 }
 
 extension URL {
     fileprivate var hasValidLogPathExtension: Bool {
-        if pathExtension.localizedCaseInsensitiveCompare("log") == .orderedSame
-            || pathExtension.localizedCaseInsensitiveCompare("lo_") == .orderedSame {
-            return true
-        }
-        return false
+        pathExtension.localizedCaseInsensitiveCompare("log") == .orderedSame
+            || pathExtension.localizedCaseInsensitiveCompare("lo_") == .orderedSame
     }
 }
 
@@ -259,13 +247,13 @@ extension WindowController: NSTouchBarDelegate {
                 customItem.customizationLabel = "CmTrace Label"
                 return customItem
             case .highlightError:
-                let button = NSButton(image: NSImage(systemSymbolName: currentErrorState == .on ? errorIconOn : errorIconOff, accessibilityDescription: nil)!, target: self, action: #selector(highlightErrorMessagesClicked(_:)))
+                let button = NSButton(image: NSImage(systemSymbolName: currentErrorState == .on ? errorIconOn : errorIconOff, accessibilityDescription: nil) ?? NSImage(), target: self, action: #selector(highlightErrorMessagesClicked(_:)))
                 let customTouchBarItem = NSCustomTouchBarItem(identifier: identifier)
                 customTouchBarItem.view = button
                 customTouchBarItem.customizationLabel = "Highlight Error Messages"
                 return customTouchBarItem
             case .highlightWarning:
-                let button = NSButton(image: NSImage(systemSymbolName: currentWarningState == .on ? warningIconOn : warningIconOff, accessibilityDescription: nil)!, target: self, action: #selector(highlightWarningMessagesClicked(_:)))
+                let button = NSButton(image: NSImage(systemSymbolName: currentWarningState == .on ? warningIconOn : warningIconOff, accessibilityDescription: nil) ?? NSImage(), target: self, action: #selector(highlightWarningMessagesClicked(_:)))
                 let customTouchBarItem = NSCustomTouchBarItem(identifier: identifier)
                 customTouchBarItem.view = button
                 customTouchBarItem.customizationLabel = "Highlight Warning Messages"
@@ -277,7 +265,7 @@ extension WindowController: NSTouchBarDelegate {
                 customTouchBarItem.customizationLabel = "Show/Hide Detail View"
                 return customTouchBarItem
             case .activateSearch:
-                let button = NSButton(image: NSImage(named: NSImage.touchBarSearchTemplateName)!, target: self, action: #selector(activateSearch(_:)))
+                let button = NSButton(image: NSImage(named: NSImage.touchBarSearchTemplateName) ?? NSImage(), target: self, action: #selector(activateSearch(_:)))
                 
                 let customTouchBarItem = NSCustomTouchBarItem(identifier: identifier)
                 customTouchBarItem.customizationLabel = "Search"
@@ -299,11 +287,7 @@ extension WindowController: NSTouchBarDelegate {
 
 // MARK: - StateValue Extensions
 extension NSControl.StateValue {
-    fileprivate func toogledOnOff() -> NSControl.StateValue {
-        if self == .on {
-            return .off
-        } else {
-            return .on
-        }
+    fileprivate mutating func toggle() {
+        self = self == .on ? .off : .on
     }
 }

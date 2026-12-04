@@ -16,29 +16,14 @@
 		DF7B99C3258B664E00E843C1 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF7B99C2258B664E00E843C1 /* AppPreferences.swift */; };
 		DF8CA9A2258A2C1C00626ACF /* WindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9A1258A2C1C00626ACF /* WindowController.swift */; };
 		DF8CA9A8258A2C4A00626ACF /* TableViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9A7258A2C4A00626ACF /* TableViewController.swift */; };
-		DF8CA9B5258A38DF00626ACF /* Int-Compare.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9B4258A38DF00626ACF /* Int-Compare.swift */; };
-		DF8CA9B9258A3CBE00626ACF /* CmLogItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9B8258A3CBE00626ACF /* CmLogItems.swift */; };
+		DF8CA9B5258A38DF00626ACF /* Logger+CmTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */; };
+		DF8CA9B9258A3CBE00626ACF /* LogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9B8258A3CBE00626ACF /* LogStore.swift */; };
 		DFA96DD8258BA97200825157 /* PreferenceWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA96DD7258BA97200825157 /* PreferenceWindowController.swift */; };
 		DFA96DDC258BA9CA00825157 /* PreferenceTabViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA96DDB258BA9CA00825157 /* PreferenceTabViewController.swift */; };
 		DFA96DE0258BAD7500825157 /* GeneralPreferenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA96DDF258BAD7500825157 /* GeneralPreferenceController.swift */; };
-		F71325AC293E1A8800B7A73A /* libCmTraceParser.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = F71325AB293E1A8800B7A73A /* libCmTraceParser.dylib */; };
-		F71325AD293E1A8800B7A73A /* libCmTraceParser.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = F71325AB293E1A8800B7A73A /* libCmTraceParser.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		F71325B2293E1A8800B7A73A /* CmTraceParser in Frameworks */ = {isa = PBXBuildFile; productRef = F71325B1293E1A8800B7A73A /* CmTraceParser */; };
 		F71325B0293E3CA500B7A73A /* DetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F71325AF293E3CA500B7A73A /* DetailViewController.swift */; };
 /* End PBXBuildFile section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		F71325AE293E1A8800B7A73A /* Embed Libraries */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 10;
-			files = (
-				F71325AD293E1A8800B7A73A /* libCmTraceParser.dylib in Embed Libraries */,
-			);
-			name = "Embed Libraries";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		DF0099D72591F15B0081CA6D /* ProgressViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressViewController.swift; sourceTree = "<group>"; };
@@ -53,12 +38,11 @@
 		DF7B99C2258B664E00E843C1 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
 		DF8CA9A1258A2C1C00626ACF /* WindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowController.swift; sourceTree = "<group>"; };
 		DF8CA9A7258A2C4A00626ACF /* TableViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableViewController.swift; sourceTree = "<group>"; };
-		DF8CA9B4258A38DF00626ACF /* Int-Compare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Int-Compare.swift"; sourceTree = "<group>"; };
-		DF8CA9B8258A3CBE00626ACF /* CmLogItems.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CmLogItems.swift; sourceTree = "<group>"; };
+		DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Logger+CmTrace.swift"; sourceTree = "<group>"; };
+		DF8CA9B8258A3CBE00626ACF /* LogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogStore.swift; sourceTree = "<group>"; };
 		DFA96DD7258BA97200825157 /* PreferenceWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferenceWindowController.swift; sourceTree = "<group>"; };
 		DFA96DDB258BA9CA00825157 /* PreferenceTabViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferenceTabViewController.swift; sourceTree = "<group>"; };
 		DFA96DDF258BAD7500825157 /* GeneralPreferenceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralPreferenceController.swift; sourceTree = "<group>"; };
-		F71325AB293E1A8800B7A73A /* libCmTraceParser.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; path = libCmTraceParser.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
 		F71325AF293E3CA500B7A73A /* DetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailViewController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -67,7 +51,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F71325AC293E1A8800B7A73A /* libCmTraceParser.dylib in Frameworks */,
+				F71325B2293E1A8800B7A73A /* CmTraceParser in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -106,7 +90,6 @@
 		DF6E838C25912E8F00A96422 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				F71325AB293E1A8800B7A73A /* libCmTraceParser.dylib */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -115,7 +98,7 @@
 			isa = PBXGroup;
 			children = (
 				DF4ED43F25838FDA009FCA87 /* LogItem.swift */,
-				DF8CA9B8258A3CBE00626ACF /* CmLogItems.swift */,
+				DF8CA9B8258A3CBE00626ACF /* LogStore.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -123,7 +106,7 @@
 		DF8CA9B3258A38C200626ACF /* Helper */ = {
 			isa = PBXGroup;
 			children = (
-				DF8CA9B4258A38DF00626ACF /* Int-Compare.swift */,
+				DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */,
 			);
 			path = Helper;
 			sourceTree = "<group>";
@@ -149,7 +132,6 @@
 				DF4ED415258347FB009FCA87 /* Sources */,
 				DF4ED416258347FB009FCA87 /* Frameworks */,
 				DF4ED417258347FB009FCA87 /* Resources */,
-				F71325AE293E1A8800B7A73A /* Embed Libraries */,
 			);
 			buildRules = (
 			);
@@ -157,6 +139,7 @@
 			);
 			name = CmTrace;
 			packageProductDependencies = (
+				F71325B1293E1A8800B7A73A /* CmTraceParser */,
 			);
 			productName = CmTrace2;
 			productReference = DF4ED419258347FB009FCA87 /* CmTrace.app */;
@@ -169,7 +152,7 @@
 			isa = PBXProject;
 			attributes = {
 				LastSwiftUpdateCheck = 1220;
-				LastUpgradeCheck = 1410;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					DF4ED418258347FB009FCA87 = {
 						CreatedOnToolsVersion = 12.2;
@@ -186,6 +169,7 @@
 			);
 			mainGroup = DF4ED410258347FB009FCA87;
 			packageReferences = (
+				F71325B3293E1A8800B7A73A /* XCLocalSwiftPackageReference "../CmTraceParser" */,
 			);
 			productRefGroup = DF4ED41A258347FB009FCA87 /* Products */;
 			projectDirPath = "";
@@ -218,10 +202,10 @@
 				DFA96DD8258BA97200825157 /* PreferenceWindowController.swift in Sources */,
 				DF8CA9A8258A2C4A00626ACF /* TableViewController.swift in Sources */,
 				F71325B0293E3CA500B7A73A /* DetailViewController.swift in Sources */,
-				DF8CA9B5258A38DF00626ACF /* Int-Compare.swift in Sources */,
+				DF8CA9B5258A38DF00626ACF /* Logger+CmTrace.swift in Sources */,
 				DF8CA9A2258A2C1C00626ACF /* WindowController.swift in Sources */,
 				DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */,
-				DF8CA9B9258A3CBE00626ACF /* CmLogItems.swift in Sources */,
+				DF8CA9B9258A3CBE00626ACF /* LogStore.swift in Sources */,
 				DFA96DE0258BAD7500825157 /* GeneralPreferenceController.swift in Sources */,
 				DF0099D82591F15B0081CA6D /* ProgressViewController.swift in Sources */,
 				DF4ED41D258347FB009FCA87 /* AppDelegate.swift in Sources */,
@@ -295,7 +279,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -351,7 +335,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = NO;
@@ -383,7 +367,10 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.markusbux.CmTrace;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				SWIFT_VERSION = 5.0;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -409,7 +396,10 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.markusbux.CmTrace;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				SWIFT_VERSION = 5.0;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
 		};
@@ -435,6 +425,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F71325B3293E1A8800B7A73A /* XCLocalSwiftPackageReference "../CmTraceParser" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../CmTraceParser;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F71325B1293E1A8800B7A73A /* CmTraceParser */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CmTraceParser;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = DF4ED411258347FB009FCA87 /* Project object */;
 }

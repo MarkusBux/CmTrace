@@ -7,7 +7,7 @@
 
 import Foundation
 
-public protocol ParserRegistryProtocol {
+public protocol ParserRegistryProtocol: Sendable {
     func getParser(for content: String) -> (any LogFileParser)?
     func registerParser(_ parser: any LogFileParser)
 }

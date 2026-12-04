@@ -7,12 +7,12 @@
 
 import Foundation
 
-public struct LogEntry {
-    public enum Severity:Int {
-        case Unknown = 0
-        case Information
-        case Warning
-        case Error
+public struct LogEntry: Sendable, Hashable {
+    public enum Severity: Int, Sendable, Hashable {
+        case unknown = 0
+        case information
+        case warning
+        case error
     }
     
     init(_ message:String,
@@ -36,7 +36,7 @@ public struct LogEntry {
                   threadId: 0,
                   timestamp: nil,
                   component: nil,
-                  logLevel: .Information
+                  logLevel: .information
         )
     }
     
@@ -45,7 +45,7 @@ public struct LogEntry {
                   threadId: 0,
                   timestamp: nil,
                   component: nil,
-                  logLevel: .Information
+                  logLevel: .information
         )
     }
     
@@ -57,4 +57,16 @@ public struct LogEntry {
     public var file:String?
     public var context:String?
     
+}
+
+extension LogEntry.Severity: CustomStringConvertible {
+    /// Display name of the severity
+    public var description: String {
+        switch self {
+        case .information: "Information"
+        case .warning: "Warning"
+        case .error: "Error"
+        case .unknown: "N/A"
+        }
+    }
 }

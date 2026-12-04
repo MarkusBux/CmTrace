@@ -3,22 +3,39 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 54;
+	objectVersion = 70;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AB0F89CF6A638C393A9496E0 /* LogViewerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0F89CF6A638C393A9496E0 /* LogViewerModel.swift */; };
+		AB51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift */; };
+		AB52B433A9481BE807E9EB3A /* CmTraceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */; };
+		AB6FF8D360A1FC051EE1C458 /* LogFilterToken.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6FF8D360A1FC051EE1C458 /* LogFilterToken.swift */; };
+		ABA45DAE8EA009CCDF06A7A1 /* LogWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */; };
 		DF4ED41D258347FB009FCA87 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED41C258347FB009FCA87 /* AppDelegate.swift */; };
 		DF4ED42125834802009FCA87 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DF4ED42025834802009FCA87 /* Assets.xcassets */; };
 		DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED43F25838FDA009FCA87 /* LogItem.swift */; };
 		DF7B99C3258B664E00E843C1 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF7B99C2258B664E00E843C1 /* AppPreferences.swift */; };
 		DF8CA9B5258A38DF00626ACF /* Logger+CmTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */; };
-		DF8CA9B9258A3CBE00626ACF /* LogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9B8258A3CBE00626ACF /* LogStore.swift */; };
 		F71325B2293E1A8800B7A73A /* CmTraceParser in Frameworks */ = {isa = PBXBuildFile; productRef = F71325B1293E1A8800B7A73A /* CmTraceParser */; };
-		AB52B433A9481BE807E9EB3A /* CmTraceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */; };
-		ABA45DAE8EA009CCDF06A7A1 /* LogWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		AC0000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DF4ED411258347FB009FCA87 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DF4ED418258347FB009FCA87;
+			remoteInfo = CmTrace;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		AA0F89CF6A638C393A9496E0 /* LogViewerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogViewerModel.swift; sourceTree = "<group>"; };
+		AA51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorCodeExtractor.swift; sourceTree = "<group>"; };
+		AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CmTraceApp.swift; sourceTree = "<group>"; };
+		AA6FF8D360A1FC051EE1C458 /* LogFilterToken.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogFilterToken.swift; sourceTree = "<group>"; };
+		AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogWindow.swift; sourceTree = "<group>"; };
 		DF4ED419258347FB009FCA87 /* CmTrace.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CmTrace.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DF4ED41C258347FB009FCA87 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		DF4ED42025834802009FCA87 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -27,10 +44,12 @@
 		DF4ED43F25838FDA009FCA87 /* LogItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LogItem.swift; sourceTree = "<group>"; };
 		DF7B99C2258B664E00E843C1 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
 		DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Logger+CmTrace.swift"; sourceTree = "<group>"; };
-		DF8CA9B8258A3CBE00626ACF /* LogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogStore.swift; sourceTree = "<group>"; };
-		AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CmTraceApp.swift; sourceTree = "<group>"; };
-		AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogWindow.swift; sourceTree = "<group>"; };
+		F78EB76A30C358DA0073A758 /* CmTraceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CmTraceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		F78EB76B30C358DA0073A758 /* CmTraceTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = CmTraceTests; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		DF4ED416258347FB009FCA87 /* Frameworks */ = {
@@ -38,6 +57,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				F71325B2293E1A8800B7A73A /* CmTraceParser in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F78EB76730C358DA0073A758 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -56,6 +82,7 @@
 				DF8CA9B3258A38C200626ACF /* Helper */,
 				DF4ED42525834802009FCA87 /* Info.plist */,
 				DF8CA9AE258A384D00626ACF /* Model */,
+				F78EB76B30C358DA0073A758 /* CmTraceTests */,
 				DF4ED41A258347FB009FCA87 /* Products */,
 				DF6E838C25912E8F00A96422 /* Frameworks */,
 			);
@@ -65,6 +92,7 @@
 			isa = PBXGroup;
 			children = (
 				DF4ED419258347FB009FCA87 /* CmTrace.app */,
+				F78EB76A30C358DA0073A758 /* CmTraceTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -79,8 +107,10 @@
 		DF8CA9AE258A384D00626ACF /* Model */ = {
 			isa = PBXGroup;
 			children = (
+				AA6FF8D360A1FC051EE1C458 /* LogFilterToken.swift */,
+				AA51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift */,
+				AA0F89CF6A638C393A9496E0 /* LogViewerModel.swift */,
 				DF4ED43F25838FDA009FCA87 /* LogItem.swift */,
-				DF8CA9B8258A3CBE00626ACF /* LogStore.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -116,17 +146,43 @@
 			productReference = DF4ED419258347FB009FCA87 /* CmTrace.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F78EB76930C358DA0073A758 /* CmTraceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F78EB77030C358DA0073A758 /* Build configuration list for PBXNativeTarget "CmTraceTests" */;
+			buildPhases = (
+				F78EB76630C358DA0073A758 /* Sources */,
+				F78EB76730C358DA0073A758 /* Frameworks */,
+				F78EB76830C358DA0073A758 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AC0000000000000000000002 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F78EB76B30C358DA0073A758 /* CmTraceTests */,
+			);
+			name = CmTraceTests;
+			packageProductDependencies = (
+			);
+			productName = CmTraceTests;
+			productReference = F78EB76A30C358DA0073A758 /* CmTraceTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		DF4ED411258347FB009FCA87 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				LastSwiftUpdateCheck = 1220;
+				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					DF4ED418258347FB009FCA87 = {
 						CreatedOnToolsVersion = 12.2;
+					};
+					F78EB76930C358DA0073A758 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -147,6 +203,7 @@
 			projectRoot = "";
 			targets = (
 				DF4ED418258347FB009FCA87 /* CmTrace */,
+				F78EB76930C358DA0073A758 /* CmTraceTests */,
 			);
 		};
 /* End PBXProject section */
@@ -160,6 +217,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F78EB76830C358DA0073A758 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -167,17 +231,34 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB6FF8D360A1FC051EE1C458 /* LogFilterToken.swift in Sources */,
+				AB51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift in Sources */,
+				AB0F89CF6A638C393A9496E0 /* LogViewerModel.swift in Sources */,
 				ABA45DAE8EA009CCDF06A7A1 /* LogWindow.swift in Sources */,
 				AB52B433A9481BE807E9EB3A /* CmTraceApp.swift in Sources */,
 				DF7B99C3258B664E00E843C1 /* AppPreferences.swift in Sources */,
 				DF8CA9B5258A38DF00626ACF /* Logger+CmTrace.swift in Sources */,
 				DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */,
-				DF8CA9B9258A3CBE00626ACF /* LogStore.swift in Sources */,
 				DF4ED41D258347FB009FCA87 /* AppDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F78EB76630C358DA0073A758 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AC0000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DF4ED418258347FB009FCA87 /* CmTrace */;
+			targetProxy = AC0000000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		DF4ED42725834802009FCA87 /* Debug */ = {
@@ -356,6 +437,59 @@
 			};
 			name = Release;
 		};
+		F78EB76E30C358DA0073A758 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F8483NJSB4;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.markusbux.CmTraceTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CmTrace.app/Contents/MacOS/CmTrace";
+			};
+			name = Debug;
+		};
+		F78EB76F30C358DA0073A758 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F8483NJSB4;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.markusbux.CmTraceTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CmTrace.app/Contents/MacOS/CmTrace";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -373,6 +507,15 @@
 			buildConfigurations = (
 				DF4ED42A25834802009FCA87 /* Debug */,
 				DF4ED42B25834802009FCA87 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F78EB77030C358DA0073A758 /* Build configuration list for PBXNativeTarget "CmTraceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F78EB76E30C358DA0073A758 /* Debug */,
+				F78EB76F30C358DA0073A758 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

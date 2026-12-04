@@ -7,8 +7,8 @@
 
 import Foundation
 
-public struct LogEntry {
-    public enum Severity:Int {
+public struct LogEntry: Sendable {
+    public enum Severity: Int, Sendable {
         case Unknown = 0
         case Information
         case Warning

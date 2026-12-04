@@ -6,10 +6,14 @@
 //
 
 import Foundation
-public class CmTraceParser2: LogFileParser{
+
+public struct CmTraceParser2: LogFileParser {
    
-    let checkPattern = /\s{1,2}\$\$\<.*\>/.ignoresCase()
-    let pattern = /^(?<Message>.*)\s{1,2}\$\$\<(?<Component>.*?)\><(?<Timestamp>.*?)(?<Offset>[-+]\d{1,3})\><thread=(?<TID>\d+).*\>/.ignoresCase().dotMatchesNewlines()
+    static let checkPattern = /\s{1,2}\$\$\<.*\>/.ignoresCase()
+    typealias Pattern = Regex<(Substring, Message: Substring, Component: Substring, Timestamp: Substring, Offset: Substring, TID: Substring)>
+    static func makePattern() -> Pattern {
+        /^(?<Message>.*)\s{1,2}\$\$\<(?<Component>.*?)\><(?<Timestamp>.*?)(?<Offset>[-+]\d{1,3})\><thread=(?<TID>\d+).*\>/.ignoresCase().dotMatchesNewlines()
+    }
     
    
     public init(){}
@@ -17,51 +21,38 @@ public class CmTraceParser2: LogFileParser{
     public func canParse(_ content: String) -> Bool {
         // Only the first three lines are inspected; `maxSplits` avoids splitting the whole content.
         let head = content.split(maxSplits: 3, omittingEmptySubsequences: true, whereSeparator: \.isNewline).prefix(3)
-        return head.contains { $0.firstMatch(of: checkPattern) != nil }
+        return head.contains { $0.firstMatch(of: Self.checkPattern) != nil }
     }
     
     
     public func parse(_ content: String) async -> [LogEntry] {
-        return await doParse(content)
+        return await content.lines.parseConcurrently { chunk in
+            // One regex instance per chunk: sharing a single instance between tasks causes heavy contention.
+            let pattern = Self.makePattern()
+            let calendar = Calendar.current
+            return chunk.map { Self.parseLineEntry($0, pattern: pattern, calendar: calendar) }
+        }
     }
     
-    private func doParse(_ content: String) async -> [LogEntry] {
-        async let getLineTask = Task {
-            return getSingleRawEntries(content)
-        }
-        
-        let lines = await getLineTask.value
-        
-        var entries = [LogEntry]()
-        for line in lines {
-            entries.append(parseLineEntry(line))
-        }
-        
-        return entries
-    }
-    
-    private func parseLineEntry(_ line: String.SubSequence) -> LogEntry {
-        let l = String(line)
-        if let match = l.firstMatch(of: pattern) {
+    private static func parseLineEntry(_ line: String.SubSequence, pattern: Pattern, calendar: Calendar) -> LogEntry {
+        // Work on a private copy: captures of a shared base string cause heavy reference-count contention across tasks.
+        let line = String(line)
+        if let match = line.firstMatch(of: pattern) {
             let message = match.output.Message
             let threadId = Int(match.output.TID) ?? 0
             let type = LogEntry.Severity.Information
             let component = match.output.Component
-            var timestamp:Date? = nil
             
-            if let dt = "\(match.output.Timestamp)".toDate(dateFormat: "MM-dd-yyyy HH:mm:ss.SSS", minuteOffsetToUtc: Int(match.output.Offset) ?? 0) {
-                timestamp = dt
+            // `Timestamp` looks like `11-30-2022 01:03:34.174`
+            var timestamp:Date? = nil
+            let parts = match.output.Timestamp.split(separator: " ", maxSplits: 1)
+            if parts.count == 2 {
+                timestamp = Timestamp.parse(date: parts[0], time: parts[1], minuteOffsetToUtc: Int(match.output.Offset) ?? 0, calendar: calendar)
             }
             
             return LogEntry(String(message), threadId: threadId, timestamp: timestamp, component: String(component), logLevel: type)
         }
         
         return LogEntry(line)
-    }
-    
-    private func getSingleRawEntries(_ content: String) -> [String.SubSequence] {
-        let lines:[String.SubSequence] = content.lines
-               
-        return lines
     }
 }

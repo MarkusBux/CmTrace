@@ -7,16 +7,13 @@
 
 import Foundation
 
-public class CmTraceParser: LogFileParser{
+public struct CmTraceParser: LogFileParser {
    
-    
-    let pattern = /\<\!\[LOG\[(?<Message>.*)?\]LOG\]\!\>\<time=\"(?<Time>.+?)?\"\s+date=\"(?<Date>.+?)?\"\s+component=\"(?<Component>.+?)?\"\s+context=\"(?<Context>.*?)?\"\s+type=\"(?<Type>\d)?\"\s+thread=\"(?<TID>\d+)?\"\s+file=\"(?<Reference>.*)?\"\>/
+    static func makePattern() -> Regex<(Substring, Message: Substring?, Time: Substring?, Date: Substring?, Component: Substring?, Context: Substring?, Type: Substring?, TID: Substring?, Reference: Substring?)> {
+        /\<\!\[LOG\[(?<Message>.*)?\]LOG\]\!\>\<time=\"(?<Time>.+?)?\"\s+date=\"(?<Date>.+?)?\"\s+component=\"(?<Component>.+?)?\"\s+context=\"(?<Context>.*?)?\"\s+type=\"(?<Type>\d)?\"\s+thread=\"(?<TID>\d+)?\"\s+file=\"(?<Reference>.*)?\"\>/
             .ignoresCase()
             .dotMatchesNewlines()
-    
-    let timePattern = /^(?<Time>[\d:.].*)(?<Offset>[-+]\d{1,3})/
-        .ignoresCase()
-        .dotMatchesNewlines()
+    }
     
     let logStartToken = "<![LOG["
     let logEndToken = "]LOG]!>"
@@ -25,41 +22,24 @@ public class CmTraceParser: LogFileParser{
     public init(){}
     
     public func canParse(_ content: String) -> Bool {
-        let logStartIndex = content.firstIndex(of: logStartToken)
-        let logEndIndex = content.firstIndex(of: logEndToken)
-        
-        if logStartIndex == nil && logEndIndex == nil {
-            return false
-        }
-        
-        return true
+        return content.contains(logStartToken) || content.contains(logEndToken)
     }
     
     
     public func parse(_ content: String) async -> [LogEntry] {
-        return await doParse(content)
+        let lines = getSingleRawEntries(content)
+        return await lines.parseConcurrently { chunk in
+            // One regex instance per chunk: sharing a single instance between tasks causes heavy contention.
+            let pattern = Self.makePattern()
+            let calendar = Calendar.current
+            return chunk.map { Self.parseLineEntry($0, pattern: pattern, calendar: calendar) }
+        }
     }
     
-    private func doParse(_ content: String) async -> [LogEntry] {
-        async let getLineTask = Task {
-            return getSingleRawEntries(content)
-        }
-        
-        let lines = await getLineTask.value
-        
-        var entries = [LogEntry]()
-        for line in lines {
-            entries.append(parseLineEntry(line))
-        }
-        
-        return entries
-    }
-    
-    private func parseLineEntry(_ line: String.SubSequence) -> LogEntry {
-
-        let l = String(line)
-        
-        if let match = l.firstMatch(of: pattern) {
+    private static func parseLineEntry(_ line: String.SubSequence, pattern: Regex<(Substring, Message: Substring?, Time: Substring?, Date: Substring?, Component: Substring?, Context: Substring?, Type: Substring?, TID: Substring?, Reference: Substring?)>, calendar: Calendar) -> LogEntry {
+        // Work on a private copy: captures of a shared base string cause heavy reference-count contention across tasks.
+        let line = String(line)
+        if let match = line.firstMatch(of: pattern) {
             let message = match.output.Message ?? ""
             let threadId = match.output.TID.flatMap { Int($0) } ?? 0
             let type = match.output.Type.flatMap { Int($0) }.flatMap { LogEntry.Severity(rawValue: $0) } ?? LogEntry.Severity.Unknown
@@ -69,66 +49,55 @@ public class CmTraceParser: LogFileParser{
             
             var timestamp:Date? = nil
 
-            if let tMatch = match.output.Time?.firstMatch(of: timePattern) {
-                if let dt = "\(match.output.Date ?? "") \(tMatch.output.Time)".toDate(dateFormat: "MM-dd-yyyy HH:mm:ss.SSS", minuteOffsetToUtc: Int(tMatch.output.Offset) ?? 0) {
-                    timestamp = dt
-                }
-            } else {
-                if let dt = "\(match.output.Date ?? "") \(match.output.Time ?? "")".toDate(dateFormat: "MM-dd-yyyy HH:mm:ss.SSSSSSS") {
-                    timestamp = dt
-                }
+            if let date = match.output.Date, let time = match.output.Time {
+                // The time may carry a trailing minute offset to UTC, e.g. `13:59:35.672+060`
+                let (timeOnly, offset) = Timestamp.splitOffset(time)
+                timestamp = Timestamp.parse(date: date, time: timeOnly, minuteOffsetToUtc: offset, calendar: calendar)
             }
             
             return LogEntry(String(message), threadId: threadId, timestamp: timestamp, component: String(component), logLevel: type, logFile: String(file),context: String(context))
         }
         
-        return LogEntry(l)
+        return LogEntry(line)
     }
     
+    /// Splits the content into raw entries. Continuation lines are collected and joined once per entry,
+    /// which keeps the work linear for long multi-line entries.
     private func getSingleRawEntries(_ content: String) -> [String.SubSequence] {
-        var lines:[String.SubSequence] = []
+        var entries:[String.SubSequence] = []
+        var currentLines:[String.SubSequence] = []
         
-        let rawLines = content.lines
-        var currentLine:String.SubSequence = ""
+        func flush() {
+            switch currentLines.count {
+            case 0: break
+            case 1: entries.appendIfNotEmpty(currentLines[0])
+            default: entries.appendIfNotEmpty(String.SubSequence(currentLines.joined(separator: "\n")))
+            }
+            currentLines.removeAll(keepingCapacity: true)
+        }
         
-        for rawLine in rawLines {
+        for rawLine in content.lines {
             // Check if this is the start of a new entry
-
-            if let index = rawLine.firstIndex(of: logStartToken) {
-                // If index == startIndex
-                // 1. add current line to result
-                // 2. reset current line to new log entry start value
-                // Otherwise split at index and
-                // 1. add first part of split to previous entry
-                // 2. Append previous entry to the result
-                // 3. reset current line to new log entry start value
-                
-                if index == rawLine.startIndex {
-                    lines.appendIfNotEmpty(currentLine)
-                    
-                    // Start over with a new log entry
-                    currentLine = rawLine
-                } else {
-                    // Split the rawLine
-                    let previousEntry = rawLine[..<index]
-                    let newEntry = rawLine[index...]
-                    
-                    currentLine = currentLine.isEmpty ? previousEntry : "\(currentLine)\n\(previousEntry)"
-                    lines.appendIfNotEmpty(currentLine)
-                    currentLine = newEntry
+            if let range = rawLine.range(of: logStartToken) {
+                // If the token is at the start of the line, the current entry is complete.
+                // Otherwise the part in front of the token still belongs to the current entry.
+                if range.lowerBound != rawLine.startIndex {
+                    currentLines.append(rawLine[..<range.lowerBound])
                 }
+                flush()
                 
-                
+                // Start over with a new log entry
+                currentLines.append(rawLine[range.lowerBound...])
             } else {
-                // This is an additiona line for an existing entry
+                // This is an additional line for an existing entry
                 // as no `logStartToken` was found
-                currentLine = currentLine.isEmpty ? rawLine : "\(currentLine)\n\(rawLine)"
+                currentLines.append(rawLine)
             }
         }
         
         // The last entry is still pending after the final line
-        lines.appendIfNotEmpty(currentLine)
+        flush()
         
-        return lines
+        return entries
     }
 }

@@ -124,7 +124,7 @@ final class LogStore {
         case .component:
             entries.sort(using: KeyPathComparator(\.componentSortKey, comparator: stringComparator, order: order))
         case .timestamp:
-            entries.sort(using: KeyPathComparator(\.timestamp, order: order))
+            entries.sort(using: KeyPathComparator(\.timestampSortKey, order: order))
         case .correlationId:
             entries.sort(using: KeyPathComparator(\.operationIdSortKey, order: order))
         }

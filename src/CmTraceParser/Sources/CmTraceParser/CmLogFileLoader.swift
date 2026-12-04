@@ -10,10 +10,10 @@ import Foundation
 
 public struct CmLogFileLoader: Sendable {
     
-    private let parserRegistry: any ParserRegistryProtocol
+    let parserRegistry: any ParserRegistryProtocol
     
     public init() {
-        self.parserRegistry = ParserRegistry([CmTraceParser(), CmTraceParser2(), SetupLogParser(), WorkerLogParser()])
+        self.parserRegistry = ParserRegistry([CmTraceParser(), CmTraceParser2(), SetupLogParser(), WorkerLogParser(), MSIVerboseParser()])
     }
     
     public init(_ parserRegistry: any ParserRegistryProtocol) {
@@ -25,15 +25,16 @@ public struct CmLogFileLoader: Sendable {
     
     /// Reads the file, picks a matching parser and returns the parsed entries.
     ///
-    /// - Throws: `LogFileLoaderError.noValidParserForContentFound` if no parser can handle the content
+    /// - Throws: `LogFileLoaderError.noContent` if the file is empty or consists only of whitespace or NUL padding,
+    ///   `LogFileLoaderError.unsupportedFormat` if no parser can handle the content, or the error of the underlying read.
     public func parse(fileAt file: URL) async throws -> [LogEntry] {
         let fileContent = try await readFileContent(from: file)
         
         // Preallocated or rolled-over CM logs can consist of NUL padding only
-        guard fileContent.contains(where: { !$0.isWhitespace }) else { return [] }
+        guard fileContent.contains(where: { !$0.isWhitespace }) else { throw LogFileLoaderError.noContent }
         
         guard let parser = parserRegistry.getParser(for: fileContent) else {
-            throw LogFileLoaderError.noValidParserForContentFound
+            throw LogFileLoaderError.unsupportedFormat
         }
 
         return await parser.parse(fileContent)

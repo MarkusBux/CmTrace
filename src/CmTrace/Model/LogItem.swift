@@ -17,7 +17,7 @@ import CmTraceParser
 nonisolated final class LogItem: NSObject, Sendable {
     typealias LogLevel = LogEntry.Severity
     
-    @objc dynamic let timestamp: Date
+    @objc dynamic let timestamp: Date?
     @objc dynamic let message: String
     @objc dynamic let component: String?
     let operationId: Int?
@@ -52,6 +52,8 @@ nonisolated final class LogItem: NSObject, Sendable {
     override class var accessInstanceVariablesDirectly: Bool { false }
 
     // Keys used for sorting; optional values sort in front of present values
+    /// Entries without a timestamp sort behind all others when ascending
+    var timestampSortKey: Date { timestamp ?? .distantFuture }
     var componentSortKey: String { component ?? "" }
     var operationIdSortKey: Int { operationId ?? -1 }
 }

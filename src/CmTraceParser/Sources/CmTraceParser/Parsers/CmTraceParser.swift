@@ -36,6 +36,13 @@ public struct CmTraceParser: LogFileParser {
         }
     }
     
+    /// An entry is complete once the next one starts, or when the last one has its closing `file="...">` part.
+    /// Text after the end of the last complete entry (e.g. the beginning of the next start token) is held back.
+    public func endOfCompleteRecords(in content: String) -> String.Index {
+        guard let start = content.range(of: logStartToken, options: .backwards)?.lowerBound else { return content.startIndex }
+        return content[start...].firstMatch(of: Self.makePattern())?.range.upperBound ?? start
+    }
+
     private static func parseLineEntry(_ line: String.SubSequence, pattern: Regex<(Substring, Message: Substring?, Time: Substring?, Date: Substring?, Component: Substring?, Context: Substring?, Type: Substring?, TID: Substring?, Reference: Substring?)>, calendar: Calendar) -> LogEntry {
         // Work on a private copy: captures of a shared base string cause heavy reference-count contention across tasks.
         let line = String(line)

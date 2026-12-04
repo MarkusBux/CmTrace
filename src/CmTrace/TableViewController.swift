@@ -203,7 +203,7 @@ extension TableViewController: NSTableViewDelegate {
                 // Detailview will display the whole message
                 cellView.textField?.stringValue = rowData.firstLine
             case "timestamp":
-                cellView.textField?.stringValue = rowData.timestamp.formatted(Self.timestampFormat)
+                cellView.textField?.stringValue = rowData.timestamp?.formatted(Self.timestampFormat) ?? ""
             case "correlationId":
                 cellView.textField?.stringValue = rowData.operationId.map { String($0) } ?? ""
             case "component":

@@ -13,7 +13,7 @@ enum TestSupport {
 
     /// Same parsers and order as `CmLogFileLoader.default`.
     static func registry() -> ParserRegistry {
-        ParserRegistry([CmTraceParser(), CmTraceParser2(), SetupLogParser(), WorkerLogParser()])
+        ParserRegistry([CmTraceParser(), CmTraceParser2(), SetupLogParser(), WorkerLogParser(), MSIVerboseParser()])
     }
 
     /// Parses `content` with the parser the default registry would pick.
@@ -21,6 +21,12 @@ enum TestSupport {
         let registry = registry()
         guard let parser = registry.getParser(for: content) else { return [] }
         return await parser.parse(content)
+    }
+
+    /// `true` if `date` is non-nil and within 10 ms of `expected`.
+    static func isClose(_ date: Date?, _ expected: Date) -> Bool {
+        guard let date else { return false }
+        return abs(date.timeIntervalSince(expected)) < 0.01
     }
 
     /// Builds a date from UTC components.

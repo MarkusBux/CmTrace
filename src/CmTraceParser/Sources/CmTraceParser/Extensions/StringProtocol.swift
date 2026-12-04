@@ -12,6 +12,20 @@ extension StringProtocol {
     var lines: [SubSequence] { split(whereSeparator: \.isNewline) }
 }
 
+extension String {
+    /// The start index of the last line for which `isStart` returns `true`, `nil` if there is none.
+    /// Scans backwards, so only the tail of a large content is inspected.
+    func startOfLastLine(where isStart: (Substring) -> Bool) -> String.Index? {
+        var end = endIndex
+        while true {
+            let start = self[..<end].lastIndex(where: \.isNewline).map { index(after: $0) } ?? startIndex
+            if isStart(self[start..<end]) { return start }
+            guard start > startIndex else { return nil }
+            end = index(before: start)
+        }
+    }
+}
+
 extension Array where Element : StringProtocol {
     /// Appends the value to the array in case it is not empty
     ///

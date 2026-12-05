@@ -21,7 +21,8 @@
 		DF4ED41D258347FB009FCA87 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED41C258347FB009FCA87 /* AppDelegate.swift */; };
 		DF4ED42125834802009FCA87 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DF4ED42025834802009FCA87 /* Assets.xcassets */; };
 		DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED43F25838FDA009FCA87 /* LogItem.swift */; };
-		DF7B99C3258B664E00E843C1 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF7B99C2258B664E00E843C1 /* AppPreferences.swift */; };
+		AF01A11AA11AA11AA11AB001 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF01A11AA11AA11AA11AA001 /* SettingsView.swift */; };
+		AF01A11AA11AA11AA11AB002 /* WindowPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF01A11AA11AA11AA11AA002 /* WindowPreferences.swift */; };
 		DF8CA9B5258A38DF00626ACF /* Logger+CmTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */; };
 		F71325B2293E1A8800B7A73A /* CmTraceParser in Frameworks */ = {isa = PBXBuildFile; productRef = F71325B1293E1A8800B7A73A /* CmTraceParser */; };
 		AE3403E18A75B6E5DF39C7E1 /* LogExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3403E18A75B6E5DF39C7E1 /* LogExport.swift */; };
@@ -58,7 +59,8 @@
 		DF4ED42525834802009FCA87 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		DF4ED42625834802009FCA87 /* CmTrace.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CmTrace.entitlements; sourceTree = "<group>"; };
 		DF4ED43F25838FDA009FCA87 /* LogItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LogItem.swift; sourceTree = "<group>"; };
-		DF7B99C2258B664E00E843C1 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
+		AF01A11AA11AA11AA11AA001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		AF01A11AA11AA11AA11AA002 /* WindowPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowPreferences.swift; sourceTree = "<group>"; };
 		DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Logger+CmTrace.swift"; sourceTree = "<group>"; };
 		F78EB76A30C358DA0073A758 /* CmTraceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CmTraceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AD3403E18A75B6E5DF39C7E1 /* LogExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogExport.swift; sourceTree = "<group>"; };
@@ -101,7 +103,7 @@
 				AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */,
 				AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */,
 				DF4ED41C258347FB009FCA87 /* AppDelegate.swift */,
-				DF7B99C2258B664E00E843C1 /* AppPreferences.swift */,
+				AF01A11AA11AA11AA11AA001 /* SettingsView.swift */,
 				DF4ED42025834802009FCA87 /* Assets.xcassets */,
 				DF4ED42625834802009FCA87 /* CmTrace.entitlements */,
 				DF8CA9B3258A38C200626ACF /* Helper */,
@@ -138,6 +140,7 @@
 				ADDFE2B83152F3DDB40D00A1 /* FolderAccessStore.swift */,
 				AC11AA11AA11AA11AA11AA02 /* LogFileTypes.swift */,
 				AA6FF8D360A1FC051EE1C458 /* LogFilterToken.swift */,
+				AF01A11AA11AA11AA11AA002 /* WindowPreferences.swift */,
 				AA51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift */,
 				AA0F89CF6A638C393A9496E0 /* LogViewerModel.swift */,
 				DF4ED43F25838FDA009FCA87 /* LogItem.swift */,
@@ -276,7 +279,8 @@
 				AC11AA11AA11AA11AA11AB02 /* LogFileTypes.swift in Sources */,
 				ABA45DAE8EA009CCDF06A7A1 /* LogWindow.swift in Sources */,
 				AB52B433A9481BE807E9EB3A /* CmTraceApp.swift in Sources */,
-				DF7B99C3258B664E00E843C1 /* AppPreferences.swift in Sources */,
+				AF01A11AA11AA11AA11AB001 /* SettingsView.swift in Sources */,
+				AF01A11AA11AA11AA11AB002 /* WindowPreferences.swift in Sources */,
 				DF8CA9B5258A38DF00626ACF /* Logger+CmTrace.swift in Sources */,
 				DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */,
 				DF4ED41D258347FB009FCA87 /* AppDelegate.swift in Sources */,

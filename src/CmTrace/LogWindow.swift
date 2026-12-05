@@ -29,6 +29,11 @@ struct LogWindow: View {
     @State private var csvDocument = CSVDocument()
     @State private var showsGoToTime = false
     @State private var scrollRequest: ScrollRequest?
+    @State private var didSetUp = false
+    // Read-only: the highlight settings are initial values, changes in a window stay in that window
+    @AppStorage(PreferenceKey.highlightErrorMessages) private var defaultHighlightErrors = false
+    @AppStorage(PreferenceKey.highlightWarningMessages) private var defaultHighlightWarnings = false
+    @AppStorage(PreferenceKey.presentOpenFileDialogOnLoad) private var presentOpenDialogOnLoad = false
     @Environment(\.openWindow) private var openWindow
     private var router = OpenRequestRouter.shared
     private let folderAccess = FolderAccessStore()
@@ -95,13 +100,24 @@ struct LogWindow: View {
             GoToTimeSheet(initial: goToTimeInitialDate) { goTo($0) }
         }
         .onAppear {
-            model.highlightErrors = AppPreferences.shared.highlightErrorMessages
-            model.highlightWarnings = AppPreferences.shared.highlightWarningMessages
             router.openNewWindow = { openWindow(id: "log") }
+            guard !didSetUp else { return }
+            didSetUp = true
+            model.highlightErrors = defaultHighlightErrors
+            model.highlightWarnings = defaultHighlightWarnings
             claimPendingFiles()
         }
-        .onChange(of: model.highlightErrors) { AppPreferences.shared.highlightErrorMessages = model.highlightErrors }
-        .onChange(of: model.highlightWarnings) { AppPreferences.shared.highlightWarningMessages = model.highlightWarnings }
+        .task {
+            // Wait until Finder/Dock requests had the chance to reach this window (see OpenRequestRouter)
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            if WindowPreferences.shouldPresentOpenDialog(setting: presentOpenDialogOnLoad,
+                                                         hasLoadedData: model.hasLoadedData,
+                                                         isLoading: model.isLoading || loadTask != nil || pendingOpen != nil,
+                                                         hasPendingFiles: !router.pending.isEmpty) {
+                isImporterPresented = true
+            }
+        }
         .onChange(of: router.pending) { claimPendingFiles() }
         .onChange(of: selection) { selectedItem = model.visibleEntry(withID: selection) }
         .navigationSubtitle(model.subtitle)

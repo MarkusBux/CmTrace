@@ -15,6 +15,6 @@ struct CmTraceApp: App {
         }
         .commands { LogCommands() }
 
-        Settings { }
+        Settings { SettingsView() }
     }
 }

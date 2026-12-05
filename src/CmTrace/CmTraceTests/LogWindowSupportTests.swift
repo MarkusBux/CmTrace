@@ -128,3 +128,19 @@ struct LogExportTests {
         #expect(calendar.component(.minute, from: result) == 13)
     }
 }
+
+struct WindowPreferencesTests {
+    @Test func preferenceKeysAreStable() {
+        #expect(PreferenceKey.highlightWarningMessages == "highlightWarningMessages")
+        #expect(PreferenceKey.highlightErrorMessages == "highlightErrorMessages")
+        #expect(PreferenceKey.presentOpenFileDialogOnLoad == "presentOpenFileDialogOnLoad")
+    }
+
+    @Test func openDialogOnlyForEmptyIdleWindowWithSetting() {
+        #expect(WindowPreferences.shouldPresentOpenDialog(setting: true, hasLoadedData: false, isLoading: false, hasPendingFiles: false))
+        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: false, hasLoadedData: false, isLoading: false, hasPendingFiles: false))
+        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, hasLoadedData: true, isLoading: false, hasPendingFiles: false))
+        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, hasLoadedData: false, isLoading: true, hasPendingFiles: false))
+        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, hasLoadedData: false, isLoading: false, hasPendingFiles: true))
+    }
+}

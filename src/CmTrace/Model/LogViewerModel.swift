@@ -122,7 +122,17 @@ final class LogViewerModel {
     /// All entries in `sortOrder`, before filtering
     @ObservationIgnored private var sortedEntries: [LogItem] = []
     @ObservationIgnored private var isBatchUpdating = false
-    @ObservationIgnored private var nextItemID = 0
+    /// The id the next created item gets; ids are never reused within a model
+    @ObservationIgnored private(set) var nextItemID = 0
+
+    // MARK: - Live tail state
+    /// `true` while at least one file is watched for appended content
+    private(set) var isFollowing = false
+    @ObservationIgnored private var tails: [URL: CmLogFileLoader.TailState] = [:]
+    @ObservationIgnored private var watchers: [URL: FileWatcher] = [:]
+    @ObservationIgnored private var startTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTasks: [URL: Task<Void, Never>] = [:]
+    @ObservationIgnored private var needsRefresh: Set<URL> = []
 
     nonisolated static var defaultSortOrder: [KeyPathComparator<LogItem>] {
         [KeyPathComparator(\.timestampSortKey, order: .forward)]
@@ -134,8 +144,10 @@ final class LogViewerModel {
 
     /// Creates a model that already contains the given entries. Used by previews and tests.
     init(entries: [LogItem], files: [URL] = []) {
+        nextItemID = (entries.map(\.id).max() ?? -1) + 1
         allEntries = entries
         loadedFiles = files
+        for file in files { fileResults[file] = .loaded(entries.filter { $0.source == file }.count) }
         allEntriesDidChange()
     }
 
@@ -144,7 +156,9 @@ final class LogViewerModel {
     ///
     /// Parsing runs outside of the main actor; only the final assignment happens on it.
     /// Cancelling the calling task discards the result.
-    func load(_ urls: [URL]) async {
+    ///
+    /// With `follow`, the files are read with `parseInitial(fileAt:)` and watched afterwards, see `startFollowing()`.
+    func load(_ urls: [URL], follow: Bool = false) async {
         var files: [URL] = []
         for url in urls where !files.contains(url) { files.append(url) }
 
@@ -152,11 +166,11 @@ final class LogViewerModel {
         defer { loadProgress = nil }
 
         let loader = self.loader
-        var parsed: [URL: Result<[LogEntry], Error>] = [:]
-        await withTaskGroup(of: (URL, Result<[LogEntry], Error>).self) { group in
+        var parsed: [URL: Result<ParsedFile, Error>] = [:]
+        await withTaskGroup(of: (URL, Result<ParsedFile, Error>).self) { group in
             for file in files {
                 group.addTask(priority: .userInitiated) {
-                    await (file, Self.parse(file, with: loader))
+                    await (file, Self.parse(file, with: loader, keepingTailState: follow))
                 }
             }
             for await (url, result) in group {
@@ -168,11 +182,13 @@ final class LogViewerModel {
 
         var results: [URL: FileLoadResult] = [:]
         var parsedFiles: [(url: URL, entries: [LogEntry])] = []
+        var newTails: [URL: CmLogFileLoader.TailState] = [:]
         for file in files {
             switch parsed[file] {
-            case .success(let entries):
-                results[file] = .loaded(entries.count)
-                parsedFiles.append((file, entries))
+            case .success(let result):
+                results[file] = .loaded(result.entries.count)
+                parsedFiles.append((file, result.entries))
+                newTails[file] = result.tailState
             case .failure(let error as LogFileLoaderError):
                 results[file] = error == .noContent ? .noContent : .unsupportedFormat
             case .failure(let error):
@@ -187,6 +203,7 @@ final class LogViewerModel {
         nextItemID += items.count
 
         // Apply in one batch so that the derived values are computed only once
+        stopWatching()
         isBatchUpdating = true
         tokens = []
         timeRange = nil
@@ -195,14 +212,26 @@ final class LogViewerModel {
         isBatchUpdating = false
         allEntries = items
         Logger.logViewerModel.debug("Loaded '\(items.count)' entries from '\(files.count)' files")
+        if follow { beginWatching(newTails) }
+    }
+
+    private nonisolated struct ParsedFile: Sendable {
+        let entries: [LogEntry]
+        let tailState: CmLogFileLoader.TailState?
     }
 
     @concurrent
-    private nonisolated static func parse(_ file: URL, with loader: CmLogFileLoader) async -> Result<[LogEntry], Error> {
+    private nonisolated static func parse(_ file: URL, with loader: CmLogFileLoader, keepingTailState: Bool) async -> Result<ParsedFile, Error> {
         do {
-            let entries = try await loader.parse(fileAt: file)
-            Logger.logViewerModel.debug("Retrieved '\(entries.count)' entries from file '\(file)'")
-            return .success(entries)
+            let parsed: ParsedFile
+            if keepingTailState {
+                let (entries, state) = try await loader.parseInitial(fileAt: file)
+                parsed = ParsedFile(entries: entries, tailState: state)
+            } else {
+                parsed = ParsedFile(entries: try await loader.parse(fileAt: file), tailState: nil)
+            }
+            Logger.logViewerModel.debug("Retrieved '\(parsed.entries.count)' entries from file '\(file)'")
+            return .success(parsed)
         } catch {
             Logger.logViewerModel.error("Error while parsing file '\(file, privacy: .public)'. \(error.localizedDescription, privacy: .public)")
             return .failure(error)
@@ -222,6 +251,199 @@ final class LogViewerModel {
             }
         }
         return items
+    }
+
+    // MARK: - Live tail
+    /// Starts watching the loaded files for appended content. `isFollowing` is `true` right away; the returned task completes when the watching has begun.
+    ///
+    /// Reads each file once with `parseInitial(fileAt:)` to get the state for the incremental reads. The entries of that
+    /// read replace the file's entries only if the file changed since it was loaded.
+    /// Files that were not loaded successfully are not followed.
+    @discardableResult
+    func startFollowing() -> Task<Void, Never> {
+        guard !isFollowing else { return startTask ?? Task {} }
+        isFollowing = true
+        let task = Task { await prepareFollowing() }
+        startTask = task
+        return task
+    }
+
+    private func prepareFollowing() async {
+        let loader = self.loader
+        var states: [URL: CmLogFileLoader.TailState] = [:]
+        for file in loadedFiles {
+            guard case .loaded(let count) = fileResults[file] else { continue }
+            do {
+                let (entries, state) = try await loader.parseInitial(fileAt: file)
+                guard isFollowing, !Task.isCancelled else { return }
+                states[file] = state
+                if entries.count != count { replaceEntries(for: file, with: entries) }
+            } catch {
+                guard isFollowing, !Task.isCancelled else { return }
+                fileResults[file] = .failed(Self.followFailureText(error))
+            }
+        }
+        beginWatching(states)
+    }
+
+    /// Stops watching all files. The loaded entries stay.
+    func stopFollowing() {
+        stopWatching()
+    }
+
+    private func beginWatching(_ states: [URL: CmLogFileLoader.TailState]) {
+        tails = states
+        for url in states.keys {
+            watchers[url] = FileWatcher(url: url) { [weak self] in
+                Task { await self?.refresh(url) }
+            }
+        }
+        isFollowing = !watchers.isEmpty
+        for url in states.keys {
+            // Catches what was appended between reading the file and watching it
+            Task { await refresh(url) }
+        }
+    }
+
+    private func stopWatching() {
+        startTask?.cancel()
+        startTask = nil
+        watchers.values.forEach { $0.cancel() }
+        watchers = [:]
+        tails = [:]
+        refreshTasks.values.forEach { $0.cancel() }
+        refreshTasks = [:]
+        needsRefresh = []
+        isFollowing = false
+    }
+
+    /// Reads what was appended to a followed file and merges it. Concurrent calls for a file are coalesced.
+    func refresh(_ url: URL) async {
+        guard tails[url] != nil else { return }
+        if let running = refreshTasks[url] {
+            // Another read is in flight: make it read again afterwards and wait for it
+            needsRefresh.insert(url)
+            await running.value
+            return
+        }
+        let task = Task { await readAppended(url) }
+        refreshTasks[url] = task
+        await task.value
+        refreshTasks[url] = nil
+    }
+
+    private func readAppended(_ url: URL) async {
+        repeat {
+            needsRefresh.remove(url)
+            guard let state = tails[url] else { return }
+            do {
+                let update = try await loader.parseAppended(fileAt: url, state: state)
+                // Following may have been stopped while reading
+                guard tails[url] != nil, !Task.isCancelled else { return }
+                tails[url] = update.state
+                if update.didReset {
+                    replaceEntries(for: url, with: update.entries)
+                } else {
+                    append(update.entries, from: url)
+                }
+            } catch {
+                stopFollowing(url, because: error)
+                return
+            }
+        } while needsRefresh.contains(url)
+    }
+
+    private func stopFollowing(_ url: URL, because error: Error) {
+        Logger.logViewerModel.error("Stopped following '\(url, privacy: .public)': \(error.localizedDescription, privacy: .public)")
+        watchers[url]?.cancel()
+        watchers[url] = nil
+        tails[url] = nil
+        fileResults[url] = .failed(Self.followFailureText(error))
+        isFollowing = !watchers.isEmpty
+    }
+
+    private nonisolated static func followFailureText(_ error: Error) -> String {
+        String(localized: "Stopped following the file: \(error.localizedDescription)")
+    }
+
+    /// Adds entries that were appended to `url`; they get the next ids.
+    func append(_ entries: [LogEntry], from url: URL) {
+        guard !entries.isEmpty else { return }
+        var id = nextItemID
+        let items = entries.map { entry -> LogItem in
+            defer { id += 1 }
+            return LogItem(entry, id: id, source: url)
+        }
+        appendItems(items)
+    }
+
+    /// Adds items to the end of the load order and to the sorted and visible caches.
+    ///
+    /// With the default sort (timestamp ascending) the items are inserted into the caches, which is cheap for the usual
+    /// case that they are newer than everything else. For any other sort order the caches are recomputed.
+    func appendItems(_ items: [LogItem]) {
+        guard !items.isEmpty else { return }
+        nextItemID = max(nextItemID, (items.map(\.id).max() ?? -1) + 1)
+        isBatchUpdating = true
+        allEntries.append(contentsOf: items)
+        isBatchUpdating = false
+        if case .loaded(let count)? = items.first.flatMap({ fileResults[$0.source] }) {
+            fileResults[items[0].source] = .loaded(count + items.count)
+        }
+
+        let knownComponents = Set(components)
+        if items.contains(where: { $0.component.map { !knownComponents.contains($0) } ?? false }) {
+            updateComponents()
+        }
+
+        guard sortsByTimestampAscending, items.count <= Self.incrementalAppendLimit else {
+            sortedEntries = Self.sort(allEntries, by: sortOrder)
+            updateVisibleEntries()
+            return
+        }
+        Self.insert(items, into: &sortedEntries)
+        let matching = Self.filter(items, searchText: searchText, tokens: tokens, timeRange: timeRange)
+        Self.insert(matching, into: &visibleEntries)
+    }
+
+    /// Replaces all entries of `url`, e.g. after the file was rotated
+    func replaceEntries(for url: URL, with entries: [LogEntry]) {
+        var id = nextItemID
+        let items = entries.map { entry -> LogItem in
+            defer { id += 1 }
+            return LogItem(entry, id: id, source: url)
+        }
+        nextItemID = id
+        var all = allEntries.filter { $0.source != url }
+        all.append(contentsOf: items)
+        if fileResults[url] != nil { fileResults[url] = .loaded(items.count) }
+        allEntries = all
+    }
+
+    /// `true` for the default sort order, for which appended entries can be inserted without sorting everything again
+    var sortsByTimestampAscending: Bool {
+        sortOrder.count == 1 && sortOrder[0].keyPath == \LogItem.timestampSortKey && sortOrder[0].order == .forward
+    }
+
+    /// More new items than this are not inserted one by one
+    private static let incrementalAppendLimit = 5000
+
+    /// Inserts `items` (in load order) into `array`, which is sorted by timestamp ascending with ties in load order
+    nonisolated static func insert(_ items: [LogItem], into array: inout [LogItem]) {
+        for item in items {
+            let key = item.timestampSortKey
+            guard let last = array.last, last.timestampSortKey > key else {
+                array.append(item)
+                continue
+            }
+            // First index whose key is greater than the new one
+            var low = 0, high = array.count
+            while low < high {
+                let mid = (low + high) / 2
+                if array[mid].timestampSortKey > key { high = mid } else { low = mid + 1 }
+            }
+            array.insert(item, at: low)
+        }
     }
 
     // MARK: - Window texts
@@ -344,8 +566,12 @@ final class LogViewerModel {
     // MARK: - Derived value computation
     private func allEntriesDidChange() {
         sortedEntries = Self.sort(allEntries, by: sortOrder)
-        components = Array(Set(allEntries.compactMap(\.component))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        updateComponents()
         updateVisibleEntries()
+    }
+
+    private func updateComponents() {
+        components = Array(Set(allEntries.compactMap(\.component))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     private func updateVisibleEntries() {

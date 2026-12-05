@@ -30,6 +30,8 @@ struct LogWindow: View {
     @State private var showsGoToTime = false
     @State private var scrollRequest: ScrollRequest?
     @State private var didSetUp = false
+    /// Security scopes that stay open while files are followed
+    @State private var heldScopes: [URL] = []
     @State private var suggestedTokens: [LogFilterToken] = []
     // Read-only: the highlight settings are initial values, changes in a window stay in that window
     @AppStorage(PreferenceKey.highlightErrorMessages) private var defaultHighlightErrors = false
@@ -51,7 +53,8 @@ struct LogWindow: View {
                     if let range = model.timeRange {
                         TimeRangeBar(range: range) { model.clearTimeRange() }
                     }
-                    LogTable(model: model, selection: $selection, scrollRequest: scrollRequest)
+                    LogTable(model: model, selection: $selection, scrollRequest: scrollRequest,
+                             followsTail: model.isFollowing && model.sortsByTimestampAscending)
                 }
             } else {
                 ContentUnavailableView {
@@ -84,6 +87,7 @@ struct LogWindow: View {
         .focusedSceneValue(\.logWindow, LogWindowActions(
             model: model,
             showsInspector: $showsInspector,
+            follows: followBinding,
             open: { isImporterPresented = true },
             openRecent: { openRecent($0) },
             exportCSV: { exportCSV() },
@@ -120,6 +124,10 @@ struct LogWindow: View {
             }
         }
         .onChange(of: router.pending) { claimPendingFiles() }
+        .onChange(of: model.loadIssues) { _, issues in
+            // Following a file can fail later on
+            if !issues.isEmpty { showsLoadIssues = true }
+        }
         .onChange(of: selection) { selectedItem = model.visibleEntry(withID: selection) }
         .searchable(text: $model.searchText,
                     tokens: $model.tokens,
@@ -141,6 +149,16 @@ struct LogWindow: View {
                     Label("Highlight Warnings", systemImage: model.highlightWarnings ? "exclamationmark.triangle.fill" : "exclamationmark.triangle")
                 }
                 .help("Mark messages that look like warnings")
+            }
+            ToolbarItem {
+                Toggle(isOn: followBinding) {
+                    Label("Follow", systemImage: "dot.radiowaves.forward")
+                }
+                .disabled(!model.hasLoadedData)
+                .help("Show new entries as they are written to the files")
+            }
+            ToolbarItem(placement: .status) {
+                if model.isFollowing { FollowIndicator() }
             }
             ToolbarItem {
                 FilterMenu(model: model)
@@ -176,7 +194,54 @@ struct LogWindow: View {
         } message: { pending in
             Text("Also load \(pending.related.map(\.lastPathComponent).formatted(.list(type: .and)))?")
         }
-        .onDisappear { loadTask?.cancel() }
+        .onDisappear {
+            loadTask?.cancel()
+            model.stopFollowing()
+            releaseScopes()
+        }
+    }
+
+    private var followBinding: Binding<Bool> {
+        Binding(get: { model.isFollowing }, set: { setFollowing($0) })
+    }
+
+    private func setFollowing(_ on: Bool) {
+        if on {
+            guard model.hasLoadedData, !model.isFollowing else { return }
+            releaseScopes()
+            heldScopes = acquireScopes(for: model.loadedFiles)
+            let started = model.startFollowing()
+            Task {
+                await started.value
+                scrollToEnd()
+            }
+        } else {
+            model.stopFollowing()
+            releaseScopes()
+        }
+    }
+
+    private func scrollToEnd() {
+        guard model.sortsByTimestampAscending, !model.visibleEntries.isEmpty else { return }
+        scrollRequest = ScrollRequest(row: model.visibleEntries.count - 1)
+    }
+
+    /// Opens the security scopes needed to read the files again later: the file bookmarks and the folders of rotated files
+    private func acquireScopes(for files: [URL]) -> [URL] {
+        var started: [URL] = []
+        func hold(_ url: URL?) {
+            if let url, url.startAccessingSecurityScopedResource() { started.append(url) }
+        }
+        for file in files {
+            hold(folderAccess.resolvedFile(at: file) ?? file)
+            hold(folderAccess.resolvedFolder(covering: file.deletingLastPathComponent()))
+        }
+        return started
+    }
+
+    private func releaseScopes() {
+        heldScopes.forEach { $0.stopAccessingSecurityScopedResource() }
+        heldScopes = []
     }
 
     private func updateSuggestions() {
@@ -283,11 +348,27 @@ struct LogWindow: View {
             try? folderAccess.rememberFile(url)
         }
         showsLoadIssues = false
-        await model.load(urls)
+        await model.load(urls, follow: model.isFollowing)
         guard !Task.isCancelled else { return }
+        // Following keeps the access open beyond this load
+        releaseScopes()
+        if model.isFollowing {
+            heldScopes = acquireScopes(for: model.loadedFiles)
+            scrollToEnd()
+        }
         selection = nil
         selectedItem = nil
         showsLoadIssues = !model.loadIssues.isEmpty
+    }
+}
+
+/// Marks that the files are followed
+private struct FollowIndicator: View {
+    var body: some View {
+        Label("Following", systemImage: "circle.fill")
+            .symbolEffect(.pulse)
+            .foregroundStyle(.green)
+            .font(.caption)
     }
 }
 

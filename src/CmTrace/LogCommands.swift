@@ -9,6 +9,7 @@ import SwiftUI
 struct LogWindowActions {
     let model: LogViewerModel
     let showsInspector: Binding<Bool>
+    let follows: Binding<Bool>
     let open: () -> Void
     let openRecent: (URL) -> Void
     let exportCSV: () -> Void
@@ -54,6 +55,10 @@ struct LogCommands: Commands {
                                                    set: { window?.showsInspector.wrappedValue = $0 }))
                 .keyboardShortcut("i", modifiers: [.option, .command])
                 .disabled(window == nil)
+            Toggle("Follow", isOn: Binding(get: { window?.follows.wrappedValue ?? false },
+                                           set: { window?.follows.wrappedValue = $0 }))
+                .keyboardShortcut("f", modifiers: [.shift, .command])
+                .disabled(window?.model.hasLoadedData != true)
             Divider()
             Button("Go to Time…") { window?.goToTime() }
                 .keyboardShortcut("l", modifiers: .command)

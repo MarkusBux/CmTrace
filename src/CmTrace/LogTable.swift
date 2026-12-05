@@ -12,6 +12,8 @@ struct LogTable: View {
     @Binding var selection: LogItem.ID?
     /// Scrolls the table to a row when it changes
     var scrollRequest: ScrollRequest?
+    /// Scrolls to the newest entry when entries are added while the table is scrolled to the bottom
+    var followsTail = false
 
     @SceneStorage("LogTableColumns") private var columnCustomization: TableColumnCustomization<LogItem>
 
@@ -85,7 +87,7 @@ struct LogTable: View {
             guard let item = model.visibleEntry(withID: selection) else { return [] }
             return [NSItemProvider(object: LogExport.tsv([item]) as NSString)]
         }
-        .background(TableScroller(request: scrollRequest))
+        .background(TableScroller(request: scrollRequest, rowCount: model.visibleEntries.count, followsTail: followsTail))
         // Show the file column automatically as soon as more than one file is loaded
         .onChange(of: model.loadedFiles.count) {
             columnCustomization[visibility: "file"] = model.loadedFiles.count > 1 ? .visible : .hidden
@@ -110,14 +112,58 @@ struct ScrollRequest: Equatable {
     let token = UUID()
 }
 
-/// Scrolls the `NSTableView` behind the SwiftUI `Table`.
+/// Decides whether the table scrolls to the newest entry after rows were added (live tail)
+struct TailScrollTracker {
+    private(set) var lastRowCount = 0
+    /// Whether the table was scrolled to the bottom before the rows changed
+    var wasAtBottom = true
+
+    /// `true` if the visible area reaches the end of the content (within a small tolerance)
+    static func isAtBottom(visibleMaxY: CGFloat, contentHeight: CGFloat) -> Bool {
+        visibleMaxY >= contentHeight - 2
+    }
+
+    /// Call on every update. `true` if rows were added while following and the table was at the bottom.
+    mutating func shouldScroll(rowCount: Int, followsTail: Bool) -> Bool {
+        defer { lastRowCount = rowCount }
+        return followsTail && rowCount > lastRowCount && wasAtBottom
+    }
+}
+
+/// Scrolls the `NSTableView` behind the SwiftUI `Table`, and keeps track of whether it is scrolled to the bottom.
 ///
-/// `Table` offers no API to scroll to a row, so this finds the table view in the window and uses `scrollRowToVisible`.
+/// `Table` offers no API to scroll to a row or to read the scroll position, so this finds the table view in the window
+/// and uses `scrollRowToVisible`.
 private struct TableScroller: NSViewRepresentable {
     let request: ScrollRequest?
+    let rowCount: Int
+    let followsTail: Bool
 
+    @MainActor
     final class Coordinator {
         var handled: UUID?
+        var tracker = TailScrollTracker()
+        private var observer: NSObjectProtocol?
+        private weak var observedClip: NSClipView?
+
+        /// Starts to record the scroll position of the table's scroll view
+        func observe(_ table: NSTableView) {
+            guard let scrollView = table.enclosingScrollView, observedClip !== scrollView.contentView else { return }
+            let clip = scrollView.contentView
+            observedClip = clip
+            clip.postsBoundsChangedNotifications = true
+            observer = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: clip, queue: .main) { [weak self, weak table] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let table else { return }
+                    // Only a scroll or resize changes the bounds; added rows grow the document without a notification
+                    self.tracker.wasAtBottom = TailScrollTracker.isAtBottom(visibleMaxY: clip.bounds.maxY, contentHeight: table.bounds.height)
+                }
+            }
+        }
+
+        isolated deinit {
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -129,23 +175,33 @@ private struct TableScroller: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSView, context: Context) {
-        guard let request, context.coordinator.handled != request.token else { return }
-        context.coordinator.handled = request.token
+        let coordinator = context.coordinator
+        let scrollsToEnd = coordinator.tracker.shouldScroll(rowCount: rowCount, followsTail: followsTail)
+        let request = request.flatMap { coordinator.handled != $0.token ? $0 : nil }
+        if let request { coordinator.handled = request.token }
         // Wait until the table has the new rows
-        DispatchQueue.main.async { [weak view] in
-            guard let root = view?.window?.contentView,
-                  let table = Self.findTableView(in: root),
-                  request.row >= 0, request.row < table.numberOfRows else { return }
-            table.scrollRowToVisible(request.row)
-            // Center the row if it was scrolled in at an edge
-            if let scrollView = table.enclosingScrollView {
-                let rowRect = table.rect(ofRow: request.row)
-                let visible = scrollView.contentView.bounds
-                var y = rowRect.midY - visible.height / 2
-                y = max(0, min(y, table.bounds.height - visible.height))
-                scrollView.contentView.scroll(to: NSPoint(x: visible.minX, y: y))
-                scrollView.reflectScrolledClipView(scrollView.contentView)
+        DispatchQueue.main.async { [weak view, weak coordinator] in
+            guard let root = view?.window?.contentView, let table = Self.findTableView(in: root) else { return }
+            coordinator?.observe(table)
+            if scrollsToEnd, table.numberOfRows > 0 {
+                table.scrollRowToVisible(table.numberOfRows - 1)
             }
+            if let request, request.row >= 0, request.row < table.numberOfRows {
+                Self.scroll(table, toCenter: request.row)
+            }
+        }
+    }
+
+    private static func scroll(_ table: NSTableView, toCenter row: Int) {
+        table.scrollRowToVisible(row)
+        // Center the row if it was scrolled in at an edge
+        if let scrollView = table.enclosingScrollView {
+            let rowRect = table.rect(ofRow: row)
+            let visible = scrollView.contentView.bounds
+            var y = rowRect.midY - visible.height / 2
+            y = max(0, min(y, table.bounds.height - visible.height))
+            scrollView.contentView.scroll(to: NSPoint(x: visible.minX, y: y))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
         }
     }
 

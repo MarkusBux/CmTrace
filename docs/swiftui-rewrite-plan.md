@@ -3,8 +3,7 @@
 This document is the single source of truth for continuing the SwiftUI rewrite. It is IDE-independent: everything needed to pick up the work is here.
 
 - **Branch:** `swiftui-rewrite` (based on `origin/main` @ `3a935b8`)
-- **Last completed commit:** Phase 7 (see `git log`)
-- **Next step:** Phase 8 + 9 (see "Next work package").
+- **Status:** all phases are done (Phase 8 `dce913b`, Phase 9 `31cdfd6`). What remains is manual UI verification, see "Remaining manual verification".
 
 ## Decisions (by the project owner)
 - **Platform and app shape:**
@@ -41,7 +40,7 @@ AppDelegate (@NSApplicationDelegateAdaptor)  Finder/Dock file opening only
 ## Extra features (owner-approved, #1–#9)
 | # | Feature | Status |
 |---|---|---|
-| 1 | Live tail (follow file, append entries, auto-scroll at bottom) | Package API done (Phase 0). UI open (Phase 8). |
+| 1 | Live tail (follow file, append entries, auto-scroll at bottom) | Done (Phase 0 package API, Phase 8 UI `dce913b`). |
 | 2 | Auto-merge rotated `.lo_` + `.log` | Done (folder access via `FolderAccessStore`, `74ce2e3`). |
 | 3 | Error code lookup (HRESULT/Win32) | Done (Phase 4: `ErrorCodeCatalog`, bundled `ErrorCodes.json`, popover in the inspector). |
 | 4 | Time range filter, "±5 min", "Go to time" | Done (indicator bar, inspector/context menu button, Go to Time sheet with scrolling). |
@@ -61,32 +60,60 @@ AppDelegate (@NSApplicationDelegateAdaptor)  Finder/Dock file opening only
 | 3 | `LogTable`, fileImporter, drag & drop, rotated-file prompt, progress overlay, load-issue banner, subtitle, perf tests | ✅ `36c8e6f` |
 | A | Sandbox folder access for rotated logs; sortable message column | ✅ `74ce2e3` |
 | 4 | Inspector (`LogDetailView`), error-code popover with bundled `ErrorCodes.json`, "±5 min" and time-range indicator | ✅ `89bfbd4` |
-| 5 | Highlight toggles, `.commands` incl. Open Recent, Finder/Dock open, Go to Time, copy, CSV export | ✅ (commit "Phase 5", see `git log`) |
+| 5 | Highlight toggles, `.commands` incl. Open Recent, Finder/Dock open, Go to Time, copy, CSV export | ✅ `4c222cb` |
 | 6 | Settings scene with `@AppStorage` (highlight settings are initial values only, no write-back); open dialog for new empty windows; `AppPreferences.swift` removed | ✅ `cbaed69` |
-| 7 | Filter tokens in `.searchable(text:tokens:suggestedTokens:)`, toolbar filter menu | ✅ (commit "Phase 7", see `git log`) |
-| 8 | Live tail UI: "Follow" toggle (⇧⌘F), file watching, merge new entries, auto-scroll only at bottom | ⏳ |
-| 9 | Touch Bar (`.touchBar`), accessibility, localization readiness, cleanup, README | ⏳ |
+| 7 | Filter tokens in `.searchable(text:tokens:suggestedTokens:)`, toolbar filter menu | ✅ `4943614` |
+| 8 | Live tail UI: "Follow" toggle (⇧⌘F), file watching, merge new entries, auto-scroll only at bottom | ✅ `dce913b` |
+| 9 | Touch Bar (`.touchBar`), `OpenRequestRouter` file routing, accessibility, localization readiness, cleanup, README | ✅ `31cdfd6` |
 
-## Next work package (Phase 8 + 9)
-**Phase 8: Live tail UI**
-- "Follow" toggle (⇧⌘F), file watching with the package API (`parseInitial` / `parseAppended`), merge new entries into the model, auto-scroll only when the table is at the bottom.
+## Implementation notes (Phases 6-9)
+- **File routing (Phase 9):** `WindowGroup(id: "log", for: OpenRequest.ID.self)` plus `OpenRequestRouter` (`Model/AppRouting.swift`), no timers.
+  - A window opened for files (`openWindow(id:value:)`) takes the files of its request and never shows the open dialog.
+  - A plain new window (⌘N, value `nil`) is "idle". A request that arrives while an idle window exists goes to that window; otherwise a window is opened for it.
+  - Cold launch from the Finder: requests that arrive before any window exists wait and are taken by the first window that appears. The first window of a launch starts as `.launching` and presents the open dialog only if it is still empty when `applicationDidFinishLaunching` runs.
+  - `WindowCloseObserver` (in `LogWindow.swift`) replaces `onDisappear` for window teardown: SwiftUI calls `onDisappear` and posts `willClose` for the first launch window although it stays; a window that was never visible is therefore not treated as closed.
+  - Verified with the built app and `open -a CmTrace.app file.log`: one window, no dialog, file loaded; a second file opens a second window; plain launch shows one window.
+- **Live tail (Phase 8):** `FileWatcher` (DispatchSource with `O_EVTONLY` plus a 2 s poll that also re-establishes the watch after delete/rename). `LogViewerModel` keeps a `TailState` per file, coalesces concurrent refreshes, merges appended entries incrementally for timestamp-ascending sort (`appendItems`) and recomputes for other sort orders. Security scopes (file bookmarks and folders of rotated files) are held by `LogWindow` while following. Errors stop following that file and appear in the load-issue banner. Toggling Follow on after a load re-reads each file once (`parseInitial`) to get the state.
+- **Touch Bar:** `.touchBar { }` (SwiftUI `TouchBar` API, not deprecated in the documentation) with search, error and warning highlight toggles, inspector and follow.
+- **Localization:** `String(localized:)` in model texts, format styles for numbers, empty `Localizable.xcstrings` registered in the project (Xcode fills it on build; no translations added). CSV headers stay English on purpose.
+- **Live tail test with a real file:** `LiveTailRealFileTests` needs `/tmp/CmTraceRealLog/AdminService.log` (the sandboxed test host cannot read `~/Downloads`): `mkdir -p /tmp/CmTraceRealLog && cp ~/Downloads/CMLogs/Logs/AdminService.log /tmp/CmTraceRealLog/`. The test is skipped if the file is missing.
+- **Test runs:** use `-destination 'platform=macOS,arch=arm64'` with `xcodebuild`. If a test reads a path outside the sandbox, the test host blocks on a permission prompt and the run hangs.
 
-**Phase 9: Polish**
-- Touch Bar (`.touchBar`), accessibility, localization readiness, cleanup, README.
+## Remaining manual verification
+Nothing below was visually verified (no UI access). Check in the app:
 
-**Phase 6/7 notes:**
-- `presentOpenFileDialogOnLoad`: `LogWindow` waits 400 ms (longer than the 200 ms of `OpenRequestRouter`), then presents the importer only if the window is still empty, idle and no files are pending (`WindowPreferences.shouldPresentOpenDialog`). Window state restoration does not restore files (the model is not persisted), so restored windows count as empty.
-- Filter menu: components are listed only if fewer than 50 distinct ones exist; files only if more than one file is loaded.
+**Performance decision (open)**
+- SwiftUI `Table` versus `NSTableView` with `~/Downloads/CMLogs/BigTest-AdminService.log` (124 MB): scrolling, sorting and selection. If scrolling feels slow, `LogTable` becomes an `NSViewRepresentable` around `NSTableView` (`TableScroller` and the follow auto-scroll then go away or move into it).
 
-**Manual checks needed after Phase 7 (nothing below was visually verified):**
+**Windows, open and routing**
 - Settings window, and that the highlight toggles in a window do not change the defaults.
-- Open dialog on a new empty window with the setting on (also: not shown for Finder/Dock open).
+- Open dialog on a new empty window (⌘N) with the setting on; not shown for Finder/Dock open, Open Recent or windows opened for files.
+- Cold launch from the Finder with one and with several files: exactly one window for the first request, no extra empty window, no dialog. Open files from the Finder while the app runs: new window, or the empty window.
+- Restored windows after a relaunch (empty, no dialog).
+- An unexplained off-screen "Open" panel window was seen once in the window list after opening a second file; check that no stray dialog appears.
+- Open panel, drag & drop, rotated-file prompt, folder access panel and the bookmark reuse on the second open, load-issue banner (also for follow errors).
+- ⌘C via `.onCopyCommand` on the table, context menu, File menu (Open Recent, CSV export with the read-write entitlement), View menu toggles.
+
+**Table and inspector**
+- Column customization and the File column (appears with more than one file).
 - Search field tokens: suggestions while typing, token chips with icons, toolbar filter menu, subtitle "(Filtered: m)".
-- Folder access panel for rotated files and the bookmark reuse on the second open.
-- Scrolling in Go to Time (`TableScroller` finds the `NSTableView` behind `Table` and calls `scrollRowToVisible`, then centers the row).
-- ⌘C via `.onCopyCommand` on the Table, context menu, File menu (Open Recent, CSV export with the new read-write entitlement), View menu toggles.
-- Finder/Dock open (`AppDelegate.application(_:open:)` → `OpenRequestRouter`): an empty window claims the files, otherwise a new window opens after 200 ms. Check that SwiftUI does not open an additional window by itself.
-- Inspector layout and error-code popovers.
+- Go to Time scrolling (`TableScroller` finds the `NSTableView` behind `Table`, `scrollRowToVisible`, centering the row).
+- Inspector layout, error-code popovers, "Show ±5 Minutes", time range bar.
+
+**Live tail**
+- Follow toggle in the toolbar and View menu (⇧⌘F): enabled only with files loaded, state matches the menu.
+- New entries appear while following (also with a real writing process, preallocated/NUL-padded CM logs, rotation `.log` to `.lo_`).
+- Auto-scroll only when the table was at the bottom (scroll up: no jump; scroll back down: follows again). Only for the default timestamp-ascending sort.
+- "Following" indicator in the toolbar (pulse animation).
+- File deleted or access lost while following: banner appears and following of that file stops.
+- Security scope stays valid while following in the sandbox (file opened via panel, Open Recent and a rotated sibling via folder access).
+- Following multiple files, and loading other files while Follow is on.
+
+**Touch Bar (no Touch Bar hardware or simulator was used)**
+- The five items appear (search, error, warning, inspector, follow) and work; the search button focuses the search field.
+
+**Accessibility (check with VoiceOver)**
+- Labels for toolbar buttons, severity icons in the table, token chips, error-code chips, the follow indicator, the time-range clear and banner dismiss buttons.
 
 ## Working conventions
 - **Build and test** (from the repo root):
@@ -111,7 +138,4 @@ AppDelegate (@NSApplicationDelegateAdaptor)  Finder/Dock file opening only
 - No automated UI verification: screenshots and keystroke injection are blocked by macOS permissions, so visual checks are manual.
 - **Live tail:** setup, worker and MSI logs hold back the newest entry until the next one starts. CmTrace logs emit an entry as soon as its record end `file="…">` is complete.
 - **Load time:** about 3.4 s for 63 MB of real logs; about 17 s for a synthetic 116 MB / 700k-entry file, dominated by the parser. Possible package optimisation later.
-- **Manual checks still pending:**
-  - table performance with the 124 MB file
-  - open panel, drag & drop, rotated-file prompt, load-issue banner
-  - column customization and the File column
+- **Manual checks still pending:** see "Remaining manual verification".

@@ -362,6 +362,8 @@ final class LogViewerModel {
                 keys = items.map { Double($0.logLevelSortKey) }
             } else if keyPath == \LogItem.id {
                 keys = items.map { Double($0.id) }
+            } else if keyPath == \LogItem.messageSortKey {
+                keys = caseInsensitiveRankedKeys(items) { $0.messageSortKey }
             } else if keyPath == \LogItem.componentSortKey {
                 keys = rankedKeys(items) { $0.componentSortKey }
             } else if keyPath == \LogItem.fileSortKey {
@@ -408,6 +410,19 @@ final class LogViewerModel {
             if index > 0 && distinct[index - 1].localizedStandardCompare(value) != .orderedSame { rank += 1 }
             ranks[value] = rank
         }
+        return values.map { ranks[$0] ?? 0 }
+    }
+
+    /// Like `rankedKeys`, but compares case-insensitively by plain lowercased text.
+    ///
+    /// Messages are mostly distinct, so the cheap comparison matters: a localized comparison of several hundred
+    /// thousand distinct messages would take far too long.
+    private nonisolated static func caseInsensitiveRankedKeys(_ items: [LogItem], _ key: (LogItem) -> String) -> [Double] {
+        let values = items.map { key($0).lowercased() }
+        let distinct = Array(Set(values)).sorted()
+        var ranks: [String: Double] = [:]
+        ranks.reserveCapacity(distinct.count)
+        for (index, value) in distinct.enumerated() { ranks[value] = Double(index) }
         return values.map { ranks[$0] ?? 0 }
     }
 

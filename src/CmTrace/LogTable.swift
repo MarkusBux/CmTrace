@@ -31,7 +31,7 @@ struct LogTable: View {
             .width(min: 24, ideal: 32, max: 48)
             .customizationID("type")
 
-            TableColumn("Message") { item in
+            TableColumn("Message", value: \.messageSortKey) { item in
                 Text(item.firstLine)
                     .lineLimit(1)
             }

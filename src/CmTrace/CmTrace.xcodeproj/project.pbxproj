@@ -14,6 +14,7 @@
 		ABA45DAE8EA009CCDF06A7A1 /* LogWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */; };
 		AC11AA11AA11AA11AA11AB01 /* LogTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC11AA11AA11AA11AA11AA01 /* LogTable.swift */; };
 		AC11AA11AA11AA11AA11AB02 /* LogFileTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC11AA11AA11AA11AA11AA02 /* LogFileTypes.swift */; };
+		AEDFE2B83152F3DDB40D00A1 /* FolderAccessStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADDFE2B83152F3DDB40D00A1 /* FolderAccessStore.swift */; };
 		DF4ED41D258347FB009FCA87 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED41C258347FB009FCA87 /* AppDelegate.swift */; };
 		DF4ED42125834802009FCA87 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DF4ED42025834802009FCA87 /* Assets.xcassets */; };
 		DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED43F25838FDA009FCA87 /* LogItem.swift */; };
@@ -40,6 +41,7 @@
 		AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogWindow.swift; sourceTree = "<group>"; };
 		AC11AA11AA11AA11AA11AA01 /* LogTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogTable.swift; sourceTree = "<group>"; };
 		AC11AA11AA11AA11AA11AA02 /* LogFileTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogFileTypes.swift; sourceTree = "<group>"; };
+		ADDFE2B83152F3DDB40D00A1 /* FolderAccessStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderAccessStore.swift; sourceTree = "<group>"; };
 		DF4ED419258347FB009FCA87 /* CmTrace.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CmTrace.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DF4ED41C258347FB009FCA87 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		DF4ED42025834802009FCA87 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 		DF8CA9AE258A384D00626ACF /* Model */ = {
 			isa = PBXGroup;
 			children = (
+				ADDFE2B83152F3DDB40D00A1 /* FolderAccessStore.swift */,
 				AC11AA11AA11AA11AA11AA02 /* LogFileTypes.swift */,
 				AA6FF8D360A1FC051EE1C458 /* LogFilterToken.swift */,
 				AA51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift */,
@@ -237,6 +240,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AEDFE2B83152F3DDB40D00A1 /* FolderAccessStore.swift in Sources */,
 				AB6FF8D360A1FC051EE1C458 /* LogFilterToken.swift in Sources */,
 				AB51BE9FE20D9D54CA7D3E15 /* ErrorCodeExtractor.swift in Sources */,
 				AB0F89CF6A638C393A9496E0 /* LogViewerModel.swift in Sources */,

@@ -79,4 +79,18 @@ struct LogWindowSupportTests {
             #expect(LogViewerModel.sort(items, by: order).map(\.id) == expected)
         }
     }
+
+    @Test func messageSortIsCaseInsensitiveAndFirstLineOnly() {
+        let source = LogViewerModelTests.fileA
+        let items = [
+            LogItem(id: 0, timestamp: nil, message: "banana", source: source),
+            LogItem(id: 1, timestamp: nil, message: "Apple\nzzz", source: source),
+            LogItem(id: 2, timestamp: nil, message: "apple", source: source),
+            LogItem(id: 3, timestamp: nil, message: "Cherry", source: source),
+        ]
+        let ascending = LogViewerModel.sort(items, by: [KeyPathComparator(\.messageSortKey)])
+        #expect(ascending.map(\.id) == [1, 2, 0, 3]) // "Apple" and "apple" tie and keep load order
+        let descending = LogViewerModel.sort(items, by: [KeyPathComparator(\.messageSortKey, order: .reverse)])
+        #expect(descending.map(\.id) == [3, 0, 1, 2])
+    }
 }

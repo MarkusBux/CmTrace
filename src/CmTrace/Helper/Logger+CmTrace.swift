@@ -13,5 +13,6 @@ extension Logger {
     
     nonisolated static let appDelegate = Logger(subsystem: subsystem, category: "AppDelegate")
     nonisolated static let appPreferences = Logger(subsystem: subsystem, category: "AppPreferences")
+    nonisolated static let logWindow = Logger(subsystem: subsystem, category: "LogWindow")
     nonisolated static let logViewerModel = Logger(subsystem: subsystem, category: "LogViewerModel")
 }

@@ -5,6 +5,7 @@
 
 import SwiftUI
 import AppKit
+import os
 
 /// Files the user asked to open together with the rotated counterparts found next to them
 private struct PendingOpen: Identifiable {
@@ -22,6 +23,7 @@ struct LogWindow: View {
     @State private var pendingOpen: PendingOpen?
     @State private var loadTask: Task<Void, Never>?
     @State private var showsLoadIssues = false
+    private let folderAccess = FolderAccessStore()
 
     var body: some View {
         Group {
@@ -82,7 +84,7 @@ struct LogWindow: View {
         .confirmationDialog("Also load rotated log files?",
                             isPresented: Binding(get: { pendingOpen != nil }, set: { if !$0 { pendingOpen = nil } }),
                             presenting: pendingOpen) { pending in
-            Button("Load Together") { startLoading(pending.urls + pending.related, opened: pending.urls) }
+            Button("Load Together") { loadTogether(pending) }
             Button("Only Selected") { startLoading(pending.urls, opened: pending.urls) }
             Button("Cancel", role: .cancel) {}
         } message: { pending in
@@ -102,22 +104,62 @@ struct LogWindow: View {
         }
     }
 
+    /// Loads the files together with their rotated counterparts, asking for access to their folders if necessary
+    private func loadTogether(_ pending: PendingOpen) {
+        loadTask?.cancel()
+        loadTask = Task {
+            var folders: [URL] = []
+            var related: [URL] = []
+            for file in pending.related {
+                if let folder = await accessibleFolder(for: file.deletingLastPathComponent()) {
+                    related.append(file)
+                    if !folders.contains(folder) { folders.append(folder) }
+                }
+            }
+            guard !Task.isCancelled else { return }
+            await load(pending.urls + related, opened: pending.urls, folders: folders)
+        }
+    }
+
+    /// The security-scoped URL of a folder the app may read: the remembered one or one the user picks now.
+    /// `nil` if the user declines.
+    private func accessibleFolder(for directory: URL) async -> URL? {
+        if let folder = folderAccess.resolvedFolder(covering: directory) { return folder }
+
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = directory
+        panel.prompt = String(localized: "Allow Access")
+        panel.message = String(localized: "To load the rotated log files next to the selected ones, CmTrace needs access to the folder “\(directory.lastPathComponent)”. The choice is remembered.")
+        guard await panel.begin() == .OK, let chosen = panel.url else { return nil }
+        do {
+            try folderAccess.remember(chosen)
+        } catch {
+            Logger.logWindow.error("Could not remember folder access: \(error.localizedDescription, privacy: .public)")
+        }
+        return chosen
+    }
+
     private func startLoading(_ urls: [URL], opened: [URL]) {
         loadTask?.cancel()
+        loadTask = Task { await load(urls, opened: opened, folders: []) }
+    }
+
+    private func load(_ urls: [URL], opened: [URL], folders: [URL]) async {
+        // The sandbox grants access to user-selected files and folders only while the scope is open
+        let scoped = (urls + folders).filter { $0.startAccessingSecurityScopedResource() }
+        defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+
         for url in opened {
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
         }
         showsLoadIssues = false
-        loadTask = Task {
-            // The sandbox grants access to user-selected files only while the scope is open
-            let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
-            defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-
-            await model.load(urls)
-            guard !Task.isCancelled else { return }
-            selection = nil
-            showsLoadIssues = !model.loadIssues.isEmpty
-        }
+        await model.load(urls)
+        guard !Task.isCancelled else { return }
+        selection = nil
+        showsLoadIssues = !model.loadIssues.isEmpty
     }
 }
 

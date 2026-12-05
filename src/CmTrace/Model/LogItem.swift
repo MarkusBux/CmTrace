@@ -74,6 +74,8 @@ nonisolated struct LogItem: Identifiable, Sendable, Hashable {
     // Keys used for sorting
     /// Entries without a timestamp sort behind all others when ascending
     var timestampSortKey: Date { timestamp ?? .distantFuture }
+    /// The first line of the message; compared case-insensitively
+    var messageSortKey: String { firstLine }
     var componentSortKey: String { component ?? "" }
     var threadIdSortKey: Int { threadId ?? -1 }
     var fileSortKey: String { source.lastPathComponent }

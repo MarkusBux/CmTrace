@@ -3,8 +3,8 @@
 This document is the single source of truth for continuing the SwiftUI rewrite. It is IDE-independent: everything needed to pick up the work is here.
 
 - **Branch:** `swiftui-rewrite` (based on `origin/main` @ `3a935b8`)
-- **Last completed commit:** `36c8e6f` Phase 3: Log table, loading, drag & drop
-- **Next step:** Commit A (folder access + message sorting), then Phase 4, then Phase 5 (see "Next work package").
+- **Last completed commit:** Phase 5 (see `git log`)
+- **Next step:** Phase 6 + 7 (see "Next work package").
 
 ## Decisions (by the project owner)
 - **Platform and app shape:**
@@ -42,10 +42,10 @@ AppDelegate (@NSApplicationDelegateAdaptor)  Finder/Dock file opening only
 | # | Feature | Status |
 |---|---|---|
 | 1 | Live tail (follow file, append entries, auto-scroll at bottom) | Package API done (Phase 0). UI open (Phase 8). |
-| 2 | Auto-merge rotated `.lo_` + `.log` | Detection and prompt done (Phases 2–3). Sandbox folder access open (Commit A). |
-| 3 | Error code lookup (HRESULT/Win32) | Extraction done (Phase 2). Inspector popover open (Phase 4). |
-| 4 | Time range filter, "±5 min", "Go to time" | Model done (Phase 2). UI open (Phases 4/5). |
-| 5 | Copy (TSV) and CSV export | Open (Phase 5). |
+| 2 | Auto-merge rotated `.lo_` + `.log` | Done (folder access via `FolderAccessStore`, `74ce2e3`). |
+| 3 | Error code lookup (HRESULT/Win32) | Done (Phase 4: `ErrorCodeCatalog`, bundled `ErrorCodes.json`, popover in the inspector). |
+| 4 | Time range filter, "±5 min", "Go to time" | Done (indicator bar, inspector/context menu button, Go to Time sheet with scrolling). |
+| 5 | Copy (TSV) and CSV export | Done (`LogExport`, ⌘C, context menu, `.fileExporter`). |
 | 6 | Missing timestamps as `nil` (empty cell, sorted last) | Done (Phases 0, 2, 3). |
 | 7 | Feedback for empty/unreadable files | Done (Phases 0, 3: banner with details). |
 | 8 | "File" column with multiple files | Done (Phase 3). |
@@ -58,44 +58,29 @@ AppDelegate (@NSApplicationDelegateAdaptor)  Finder/Dock file opening only
 | 1 | SwiftUI scaffold, storyboards/controllers removed, macOS 26 | ✅ `36c5ea1` |
 | 2 | `LogViewerModel`, `LogItem` struct, tokens, time range, error codes, app test target `CmTraceTests` | ✅ `22ae74f` |
 | 3 | `LogTable`, fileImporter, drag & drop, rotated-file prompt, progress overlay, load-issue banner, subtitle, perf tests | ✅ `36c8e6f` |
-| A | Sandbox folder access for rotated logs; sortable message column | ⏳ next |
-| 4 | Inspector (`LogDetailView`), error-code popover with bundled `ErrorCodes.json`, "±5 min" and time-range indicator | ⏳ |
-| 5 | Highlight toggles, `.commands` incl. Open Recent, Finder/Dock open, Go to Time, copy, CSV export | ⏳ |
+| A | Sandbox folder access for rotated logs; sortable message column | ✅ `74ce2e3` |
+| 4 | Inspector (`LogDetailView`), error-code popover with bundled `ErrorCodes.json`, "±5 min" and time-range indicator | ✅ `89bfbd4` |
+| 5 | Highlight toggles, `.commands` incl. Open Recent, Finder/Dock open, Go to Time, copy, CSV export | ✅ (commit "Phase 5", see `git log`) |
 | 6 | Settings scene with `@AppStorage`: `highlightWarningMessages`, `highlightErrorMessages`, `presentOpenFileDialogOnLoad`; remove `AppPreferences.swift` | ⏳ |
 | 7 | Filter tokens in `.searchable(text:tokens:suggestedTokens:)` using `model.suggestedTokens(for:)` | ⏳ |
 | 8 | Live tail UI: "Follow" toggle (⇧⌘F), file watching, merge new entries, auto-scroll only at bottom | ⏳ |
 | 9 | Touch Bar (`.touchBar`), accessibility, localization readiness, cleanup, README | ⏳ |
 
-## Next work package (three commits)
-**Commit A: "Folder access for rotated logs and message sorting"**
-1. **Folder access.** When the user picks "Load Together" for rotated siblings:
-   - Look up a stored security-scoped bookmark for the directory. If there is none, show an `NSOpenPanel` that only selects that directory, pre-selected, with an explanatory message.
-   - Store the bookmark in UserDefaults, keyed by the standardized directory path. Add the entitlement `com.apple.security.files.bookmarks.app-scope`.
-   - Resolve the bookmark and refresh it if stale, and start/stop access around the load.
-   - If the user cancels, load only the selected files.
-   - Put this in a testable `FolderAccessStore`.
-2. **Message sorting.** Make the message column sortable again (case-insensitive, like the old app). Add a fast-path sort case and a test.
+## Next work package (Phase 6 + 7)
+**Phase 6: Settings**
+- `Settings { SettingsView() }` with `@AppStorage` for `highlightWarningMessages`, `highlightErrorMessages`, `presentOpenFileDialogOnLoad` (same keys as the old app).
+- Replace the `AppPreferences.shared` use in `LogWindow` (initial highlight values and write-back) with `@AppStorage`, then delete `AppPreferences.swift` (and its pbxproj entries and logger).
+- Implement `presentOpenFileDialogOnLoad`: show the open panel when a new empty window appears.
 
-**Commit B: Phase 4, Inspector**
-- `.inspector` with `LogDetailView`, toggled via toolbar and ⌥⌘I, state in `@SceneStorage`. The view shows:
-  - a severity badge (Information blue, Warning yellow, Error red, Unknown grey)
-  - timestamp (or "—"), component, thread, context, file
-  - the full message: monospaced, selectable, scrollable
-- **Error codes:**
-  - Chips open a popover with the description from a bundled `ErrorCodes.json`, plus a decomposition: severity bit, facility (name for well-known ones, e.g. WIN32 = 7, ITF = 4) and code. For `0x8007xxxx`, also the Win32 code.
-  - **Strict rule: only well-established descriptions, never invented ones.** Unknown codes show "No description available" plus the decomposition.
-- **Time range:** a "Show ±5 minutes" button, and a visible time-range indicator above the table with a clear button.
-- Tests: decomposition, JSON lookup, Win32 mapping.
+**Phase 7: Filter tokens**
+- `.searchable(text:tokens:suggestedTokens:)` bound to `model.searchText` / `model.tokens`, suggestions from `model.suggestedTokens(for:)`; token display text for severity, component and file.
 
-**Commit C: Phase 5, highlighting, menus and commands**
-- Highlight toggles in the toolbar (`xmark.octagon(.fill)`, `exclamationmark.triangle(.fill)`). Initial values come from UserDefaults.
-- `focusedSceneValue`/`@FocusedValue` and `.commands`:
-  - File: New Window, Open… (⌘O), Open Recent (from `NSDocumentController.recentDocumentURLs`, plus Clear Menu), Export Filtered View as CSV… (⇧⌘E, `.fileExporter`).
-  - View: highlight toggles, inspector, Clear Time Range.
-  - Go to Time… (⌘L): a sheet with a `DatePicker` with seconds; select and scroll to `model.nearestEntry(to:)`.
-- Security-scoped bookmarks per opened file, so Open Recent works in the sandbox.
-- Finder/Dock open via `AppDelegate.application(_:open:)`, routed to the front window or a new window.
-- ⌘C copies the row as TSV. Context menu: Copy Message, Copy Row, Show ±5 minutes. CSV/TSV formatting lives in a tested helper.
+**Manual checks needed after Phase 5 (nothing below was visually verified):**
+- Folder access panel for rotated files and the bookmark reuse on the second open.
+- Scrolling in Go to Time (`TableScroller` finds the `NSTableView` behind `Table` and calls `scrollRowToVisible`, then centers the row).
+- ⌘C via `.onCopyCommand` on the Table, context menu, File menu (Open Recent, CSV export with the new read-write entitlement), View menu toggles.
+- Finder/Dock open (`AppDelegate.application(_:open:)` → `OpenRequestRouter`): an empty window claims the files, otherwise a new window opens after 200 ms. Check that SwiftUI does not open an additional window by itself.
+- Inspector layout and error-code popovers.
 
 ## Working conventions
 - **Build and test** (from the repo root):

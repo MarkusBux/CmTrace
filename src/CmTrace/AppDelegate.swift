@@ -19,6 +19,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ sender: NSApplication, open urls: [URL]) {
-        logger.debug("Asked to open \(urls.count) file(s); handling follows in a later phase")
+        let supported = LogFileTypes.supportedURLs(in: urls)
+        logger.debug("Asked to open \(urls.count) file(s), \(supported.count) supported")
+        guard !supported.isEmpty else { return }
+        MainActor.assumeIsolated {
+            OpenRequestRouter.shared.enqueue(supported)
+        }
     }
 }

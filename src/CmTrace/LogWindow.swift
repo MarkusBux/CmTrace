@@ -25,6 +25,12 @@ struct LogWindow: View {
     @State private var showsLoadIssues = false
     @State private var selectedItem: LogItem?
     @SceneStorage("ShowsInspector") private var showsInspector = false
+    @State private var isExporterPresented = false
+    @State private var csvDocument = CSVDocument()
+    @State private var showsGoToTime = false
+    @State private var scrollRequest: ScrollRequest?
+    @Environment(\.openWindow) private var openWindow
+    private var router = OpenRequestRouter.shared
     private let folderAccess = FolderAccessStore()
 
     var body: some View {
@@ -39,7 +45,7 @@ struct LogWindow: View {
                     if let range = model.timeRange {
                         TimeRangeBar(range: range) { model.clearTimeRange() }
                     }
-                    LogTable(model: model, selection: $selection)
+                    LogTable(model: model, selection: $selection, scrollRequest: scrollRequest)
                 }
             } else {
                 ContentUnavailableView {
@@ -69,17 +75,53 @@ struct LogWindow: View {
             LogDetailView(item: selectedItem) { model.focus(around: $0) }
                 .inspectorColumnWidth(min: 260, ideal: 340, max: 600)
         }
+        .focusedSceneValue(\.logWindow, LogWindowActions(
+            model: model,
+            showsInspector: $showsInspector,
+            open: { isImporterPresented = true },
+            openRecent: { openRecent($0) },
+            exportCSV: { exportCSV() },
+            goToTime: { showsGoToTime = true }))
+        .fileExporter(isPresented: $isExporterPresented,
+                      document: csvDocument,
+                      contentType: .commaSeparatedText,
+                      defaultFilename: exportFileName) { result in
+            if case .failure(let error) = result {
+                Logger.logWindow.error("CSV export failed: \(error.localizedDescription, privacy: .public)")
+            }
+            csvDocument = CSVDocument()
+        }
+        .sheet(isPresented: $showsGoToTime) {
+            GoToTimeSheet(initial: goToTimeInitialDate) { goTo($0) }
+        }
+        .onAppear {
+            model.highlightErrors = AppPreferences.shared.highlightErrorMessages
+            model.highlightWarnings = AppPreferences.shared.highlightWarningMessages
+            router.openNewWindow = { openWindow(id: "log") }
+            claimPendingFiles()
+        }
+        .onChange(of: model.highlightErrors) { AppPreferences.shared.highlightErrorMessages = model.highlightErrors }
+        .onChange(of: model.highlightWarnings) { AppPreferences.shared.highlightWarningMessages = model.highlightWarnings }
+        .onChange(of: router.pending) { claimPendingFiles() }
         .onChange(of: selection) { selectedItem = model.visibleEntry(withID: selection) }
         .navigationSubtitle(model.subtitle)
         .toolbar {
+            ToolbarItemGroup {
+                Toggle(isOn: $model.highlightErrors) {
+                    Label("Highlight Errors", systemImage: model.highlightErrors ? "xmark.octagon.fill" : "xmark.octagon")
+                }
+                .help("Mark messages that look like errors")
+                Toggle(isOn: $model.highlightWarnings) {
+                    Label("Highlight Warnings", systemImage: model.highlightWarnings ? "exclamationmark.triangle.fill" : "exclamationmark.triangle")
+                }
+                .help("Mark messages that look like warnings")
+            }
             ToolbarItem {
                 Toggle("Inspector", systemImage: "sidebar.trailing", isOn: $showsInspector)
-                    .keyboardShortcut("i", modifiers: [.option, .command])
                     .help("Show or hide the inspector")
             }
             ToolbarItem {
                 Button("Open", systemImage: "folder") { isImporterPresented = true }
-                    .keyboardShortcut("o", modifiers: .command)
                     .help("Open log files")
             }
         }
@@ -106,6 +148,41 @@ struct LogWindow: View {
             Text("Also load \(pending.related.map(\.lastPathComponent).formatted(.list(type: .and)))?")
         }
         .onDisappear { loadTask?.cancel() }
+    }
+
+    /// An empty window takes over the files that Finder or Dock asked to open
+    private func claimPendingFiles() {
+        guard !router.pending.isEmpty, !model.hasLoadedData, !model.isLoading else { return }
+        requestOpen(router.take())
+    }
+
+    private func openRecent(_ url: URL) {
+        // Without a bookmark the sandbox may still allow the file, e.g. if it was opened from the Finder
+        requestOpen([folderAccess.resolvedFile(at: url) ?? url])
+    }
+
+    private func exportCSV() {
+        csvDocument = CSVDocument(text: LogExport.csv(model.visibleEntries))
+        isExporterPresented = true
+    }
+
+    private var exportFileName: String {
+        let base = model.loadedFiles.count == 1 ? model.loadedFiles[0].deletingPathExtension().lastPathComponent : "CmTrace"
+        return base + (model.isFiltered ? " (filtered)" : "")
+    }
+
+    private var goToTimeInitialDate: Date {
+        model.visibleEntry(withID: selection)?.timestamp
+            ?? model.visibleEntries.lazy.compactMap(\.timestamp).first
+            ?? .now
+    }
+
+    /// Selects the entry nearest to `date` and scrolls to it
+    private func goTo(_ date: Date) {
+        guard let item = model.nearestEntry(to: date),
+              let row = model.visibleEntries.firstIndex(where: { $0.id == item.id }) else { return }
+        selection = item.id
+        scrollRequest = ScrollRequest(row: row)
     }
 
     /// Asks whether rotated counterparts should be loaded as well, then loads
@@ -168,7 +245,9 @@ struct LogWindow: View {
         defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
 
         for url in opened {
-            NSDocumentController.shared.noteNewRecentDocumentURL(url)
+            RecentFiles.shared.note(url)
+            // Bookmark the file so that Open Recent keeps working in the sandbox
+            try? folderAccess.rememberFile(url)
         }
         showsLoadIssues = false
         await model.load(urls)

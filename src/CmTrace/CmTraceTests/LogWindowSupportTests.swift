@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import CmTraceParser
 @testable import CmTrace
 
 @MainActor
@@ -92,5 +93,38 @@ struct LogWindowSupportTests {
         #expect(ascending.map(\.id) == [1, 2, 0, 3]) // "Apple" and "apple" tie and keep load order
         let descending = LogViewerModel.sort(items, by: [KeyPathComparator(\.messageSortKey, order: .reverse)])
         #expect(descending.map(\.id) == [3, 0, 1, 2])
+    }
+}
+
+struct LogExportTests {
+    private let utc = TimeZone(identifier: "UTC")!
+    private let source = URL(fileURLWithPath: "/tmp/a.log")
+
+    @Test func csvQuotesSpecialCharactersAndHasHeader() {
+        let item = LogItem(id: 0, timestamp: Date(timeIntervalSince1970: 1_700_000_000.123), message: "say \"hi\", ok\nline2",
+                           component: "Comp", threadId: 7, logLevel: .warning, context: "ctx", source: source)
+        let csv = LogExport.csv([item], timeZone: utc)
+        #expect(csv == "Severity,Timestamp,Component,Thread,Context,File,Message\r\n"
+                + "Warning,2023-11-14 22:13:20.123,Comp,7,ctx,a.log,\"say \"\"hi\"\", ok\nline2\"\r\n")
+    }
+
+    @Test func csvHandlesMissingValues() {
+        let item = LogItem(id: 0, timestamp: nil, message: "plain", logLevel: .unknown, source: source)
+        #expect(LogExport.csv([item], timeZone: utc).hasSuffix("\r\nUnknown,,,,,a.log,plain\r\n"))
+    }
+
+    @Test func tsvFlattensTabsAndLineBreaks() {
+        let item = LogItem(id: 0, timestamp: nil, message: "a\tb\nc", component: "X", logLevel: .error, source: source)
+        #expect(LogExport.tsv([item], timeZone: utc) == "Error\t\tX\t\t\ta.log\ta b c")
+        #expect(LogExport.tsv([], timeZone: utc) == "")
+    }
+
+    @Test func goToTimeReplacesSeconds() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = utc
+        let date = Date(timeIntervalSince1970: 1_700_000_000) // 22:13:20 UTC
+        let result = GoToTimeSheet.date(date, withSecond: 5, calendar: calendar)
+        #expect(calendar.component(.second, from: result) == 5)
+        #expect(calendar.component(.minute, from: result) == 13)
     }
 }

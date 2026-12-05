@@ -4,11 +4,14 @@
 //
 
 import SwiftUI
+import AppKit
 
 /// The table of the visible log entries
 struct LogTable: View {
     @Bindable var model: LogViewerModel
     @Binding var selection: LogItem.ID?
+    /// Scrolls the table to a row when it changes
+    var scrollRequest: ScrollRequest?
 
     @SceneStorage("LogTableColumns") private var columnCustomization: TableColumnCustomization<LogItem>
 
@@ -68,10 +71,90 @@ struct LogTable: View {
             .defaultVisibility(.hidden)
             .customizationID("file")
         }
+        .contextMenu(forSelectionType: LogItem.ID.self) { ids in
+            if let item = item(in: ids) {
+                Button("Copy Message") { Self.copy(item.message) }
+                Button("Copy Row") { Self.copy(LogExport.tsv([item])) }
+                if item.timestamp != nil {
+                    Divider()
+                    Button("Show ±5 Minutes") { model.focus(around: item) }
+                }
+            }
+        }
+        .onCopyCommand {
+            guard let item = model.visibleEntry(withID: selection) else { return [] }
+            return [NSItemProvider(object: LogExport.tsv([item]) as NSString)]
+        }
+        .background(TableScroller(request: scrollRequest))
         // Show the file column automatically as soon as more than one file is loaded
         .onChange(of: model.loadedFiles.count) {
             columnCustomization[visibility: "file"] = model.loadedFiles.count > 1 ? .visible : .hidden
         }
+    }
+}
+
+extension LogTable {
+    private func item(in ids: Set<LogItem.ID>) -> LogItem? {
+        ids.first.flatMap { model.visibleEntry(withID: $0) }
+    }
+
+    private static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+/// Asks the table to scroll to a row. A new `token` makes a new request, even for the same row.
+struct ScrollRequest: Equatable {
+    let row: Int
+    let token = UUID()
+}
+
+/// Scrolls the `NSTableView` behind the SwiftUI `Table`.
+///
+/// `Table` offers no API to scroll to a row, so this finds the table view in the window and uses `scrollRowToVisible`.
+private struct TableScroller: NSViewRepresentable {
+    let request: ScrollRequest?
+
+    final class Coordinator {
+        var handled: UUID?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.setAccessibilityElement(false)
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        guard let request, context.coordinator.handled != request.token else { return }
+        context.coordinator.handled = request.token
+        // Wait until the table has the new rows
+        DispatchQueue.main.async { [weak view] in
+            guard let root = view?.window?.contentView,
+                  let table = Self.findTableView(in: root),
+                  request.row >= 0, request.row < table.numberOfRows else { return }
+            table.scrollRowToVisible(request.row)
+            // Center the row if it was scrolled in at an edge
+            if let scrollView = table.enclosingScrollView {
+                let rowRect = table.rect(ofRow: request.row)
+                let visible = scrollView.contentView.bounds
+                var y = rowRect.midY - visible.height / 2
+                y = max(0, min(y, table.bounds.height - visible.height))
+                scrollView.contentView.scroll(to: NSPoint(x: visible.minX, y: y))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
+        }
+    }
+
+    private static func findTableView(in view: NSView) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        for subview in view.subviews {
+            if let found = findTableView(in: subview) { return found }
+        }
+        return nil
     }
 }
 

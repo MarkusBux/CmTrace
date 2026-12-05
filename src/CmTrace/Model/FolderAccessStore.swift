@@ -12,6 +12,7 @@ import Foundation
 nonisolated struct FolderAccessStore {
     private let defaults: UserDefaults
     private let keyPrefix = "FolderBookmark:"
+    private let filePrefix = "FileBookmark:"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -37,6 +38,32 @@ nonisolated struct FolderAccessStore {
     /// `true` if a bookmark is stored for `directory` or one of its ancestors
     func hasBookmark(covering directory: URL) -> Bool {
         bookmarkKey(covering: directory) != nil
+    }
+
+    /// Stores a bookmark for a file the user opened, so that it can be opened again later (Open Recent)
+    func rememberFile(_ file: URL) throws {
+        let data = try file.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        defaults.set(data, forKey: filePrefix + file.standardizedFileURL.path)
+    }
+
+    /// Resolves the bookmark stored for `file`, refreshing it if stale. `nil` if there is none or it is invalid.
+    /// The caller has to call `startAccessingSecurityScopedResource()` on the result (and stop it afterwards).
+    func resolvedFile(at file: URL) -> URL? {
+        let key = filePrefix + file.standardizedFileURL.path
+        guard let data = defaults.data(forKey: key) else { return nil }
+        var isStale = false
+        guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &isStale) else {
+            defaults.removeObject(forKey: key)
+            return nil
+        }
+        if isStale {
+            let started = url.startAccessingSecurityScopedResource()
+            defer { if started { url.stopAccessingSecurityScopedResource() } }
+            if let fresh = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
+                defaults.set(fresh, forKey: key)
+            }
+        }
+        return url
     }
 
     /// Resolves the stored bookmark for `directory` or the closest ancestor with one.

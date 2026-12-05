@@ -291,6 +291,12 @@ final class LogViewerModel {
         timeRange = nil
     }
 
+    /// The visible entry with the given id; `nil` if it is filtered out or unknown
+    func visibleEntry(withID id: LogItem.ID?) -> LogItem? {
+        guard let id else { return nil }
+        return visibleEntries.first { $0.id == id }
+    }
+
     /// The visible entry whose timestamp is closest to `date`
     func nearestEntry(to date: Date) -> LogItem? {
         var best: LogItem?

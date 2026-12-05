@@ -23,6 +23,8 @@ struct LogWindow: View {
     @State private var pendingOpen: PendingOpen?
     @State private var loadTask: Task<Void, Never>?
     @State private var showsLoadIssues = false
+    @State private var selectedItem: LogItem?
+    @SceneStorage("ShowsInspector") private var showsInspector = false
     private let folderAccess = FolderAccessStore()
 
     var body: some View {
@@ -33,6 +35,9 @@ struct LogWindow: View {
                         LoadIssuesBanner(summary: summary, issues: model.loadIssues) {
                             showsLoadIssues = false
                         }
+                    }
+                    if let range = model.timeRange {
+                        TimeRangeBar(range: range) { model.clearTimeRange() }
                     }
                     LogTable(model: model, selection: $selection)
                 }
@@ -60,8 +65,18 @@ struct LogWindow: View {
                     .allowsHitTesting(false)
             }
         }
+        .inspector(isPresented: $showsInspector) {
+            LogDetailView(item: selectedItem) { model.focus(around: $0) }
+                .inspectorColumnWidth(min: 260, ideal: 340, max: 600)
+        }
+        .onChange(of: selection) { selectedItem = model.visibleEntry(withID: selection) }
         .navigationSubtitle(model.subtitle)
         .toolbar {
+            ToolbarItem {
+                Toggle("Inspector", systemImage: "sidebar.trailing", isOn: $showsInspector)
+                    .keyboardShortcut("i", modifiers: [.option, .command])
+                    .help("Show or hide the inspector")
+            }
             ToolbarItem {
                 Button("Open", systemImage: "folder") { isImporterPresented = true }
                     .keyboardShortcut("o", modifiers: .command)
@@ -159,8 +174,32 @@ struct LogWindow: View {
         await model.load(urls)
         guard !Task.isCancelled else { return }
         selection = nil
+        selectedItem = nil
         showsLoadIssues = !model.loadIssues.isEmpty
     }
+}
+
+/// Indicates that only a time range is shown and allows removing the restriction
+private struct TimeRangeBar: View {
+    let range: ClosedRange<Date>
+    let clear: () -> Void
+
+    var body: some View {
+        HStack {
+            Image(systemName: "clock")
+                .accessibilityHidden(true)
+            Text("Time range: \(range.lowerBound.formatted(Self.format)) – \(range.upperBound.formatted(Self.format))")
+            Spacer()
+            Button("Clear", systemImage: "xmark.circle.fill", action: clear)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Show all entries again")
+        }
+        .padding(8)
+        .background(.bar)
+    }
+
+    private static let format = Date.FormatStyle(date: .abbreviated, time: .standard)
 }
 
 /// Dismissible banner listing the files that could not be loaded

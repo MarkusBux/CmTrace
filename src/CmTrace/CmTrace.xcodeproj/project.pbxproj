@@ -31,6 +31,7 @@
 		DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF4ED43F25838FDA009FCA87 /* LogItem.swift */; };
 		DF8CA9B5258A38DF00626ACF /* Logger+CmTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */; };
 		F71325B2293E1A8800B7A73A /* CmTraceParser in Frameworks */ = {isa = PBXBuildFile; productRef = F71325B1293E1A8800B7A73A /* CmTraceParser */; };
+		AE5C1A5C1A5C1A5C1A5C1A01 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AD5C1A5C1A5C1A5C1A5C1A01 /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -71,6 +72,7 @@
 		DF4ED43F25838FDA009FCA87 /* LogItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LogItem.swift; sourceTree = "<group>"; };
 		DF8CA9B4258A38DF00626ACF /* Logger+CmTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Logger+CmTrace.swift"; sourceTree = "<group>"; };
 		F78EB76A30C358DA0073A758 /* CmTraceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CmTraceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AD5C1A5C1A5C1A5C1A5C1A01 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -103,6 +105,7 @@
 				AD96FA9584B62AE81D44DD3D /* LogCommands.swift */,
 				ADEF71DC81E9E5B0C0A4FB89 /* LogDetailView.swift */,
 				ADB736E8301279FFCA5EFAF9 /* ErrorCodes.json */,
+				AD5C1A5C1A5C1A5C1A5C1A01 /* Localizable.xcstrings */,
 				AC11AA11AA11AA11AA11AA01 /* LogTable.swift */,
 				AAA45DAE8EA009CCDF06A7A1 /* LogWindow.swift */,
 				AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */,
@@ -253,6 +256,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AEB736E8301279FFCA5EFAF9 /* ErrorCodes.json in Resources */,
+				AE5C1A5C1A5C1A5C1A5C1A01 /* Localizable.xcstrings in Resources */,
 				DF4ED42125834802009FCA87 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

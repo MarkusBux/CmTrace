@@ -46,6 +46,7 @@ struct FilterTokenLabel: View {
 
     var body: some View {
         Label(token.title, systemImage: token.systemImage)
+            .accessibilityLabel(token.title)
     }
 }
 

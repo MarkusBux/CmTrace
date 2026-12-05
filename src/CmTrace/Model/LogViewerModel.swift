@@ -23,12 +23,6 @@ nonisolated enum FileLoadResult: Sendable, Hashable {
 }
 
 extension FileLoadResult {
-    /// `true` unless the file was loaded
-    var isIssue: Bool {
-        if case .loaded = self { return false }
-        return true
-    }
-
     /// A human readable description of why the file could not be loaded, `nil` if it was loaded
     var issueDescription: String? {
         switch self {
@@ -117,7 +111,6 @@ final class LogViewerModel {
 
     var totalEntriesCount: Int { allEntries.count }
     var hasLoadedData: Bool { !loadedFiles.isEmpty }
-    var isLoading: Bool { loadProgress != nil }
 
     /// All entries in `sortOrder`, before filtering
     @ObservationIgnored private var sortedEntries: [LogItem] = []
@@ -194,7 +187,7 @@ final class LogViewerModel {
             case .failure(let error):
                 results[file] = .failed(error.localizedDescription)
             case nil:
-                results[file] = .failed("The file was not processed.")
+                results[file] = .failed(String(localized: "The file was not processed.", comment: "Load issue description"))
             }
         }
 
@@ -363,7 +356,7 @@ final class LogViewerModel {
     }
 
     private nonisolated static func followFailureText(_ error: Error) -> String {
-        String(localized: "Stopped following the file: \(error.localizedDescription)")
+        String(localized: "Stopped following the file: \(error.localizedDescription)", comment: "Load issue description. 1: reason")
     }
 
     /// Adds entries that were appended to `url`; they get the next ids.
@@ -455,11 +448,15 @@ final class LogViewerModel {
     /// Text for the window subtitle, e.g. `File: a.log (1,234 entries) (Filtered: 12)`. Empty while nothing is loaded.
     var subtitle: String {
         guard let first = loadedFiles.first else { return "" }
+        let entries = totalEntriesCount.formatted(.number)
         var text = loadedFiles.count == 1
-            ? "File: \(first.lastPathComponent) (\(totalEntriesCount.formatted(.number)) entries)"
-            : "\(loadedFiles.count) files loaded (\(totalEntriesCount.formatted(.number)) entries)"
+            ? String(localized: "File: \(first.lastPathComponent) (\(entries) entries)",
+                     comment: "Window subtitle for one file. 1: file name, 2: number of entries")
+            : String(localized: "\(loadedFiles.count.formatted(.number)) files loaded (\(entries) entries)",
+                     comment: "Window subtitle for several files. 1: number of files, 2: number of entries")
         if isFiltered {
-            text += " (Filtered: \(visibleEntries.count.formatted(.number)))"
+            text += " " + String(localized: "(Filtered: \(visibleEntries.count.formatted(.number)))",
+                                 comment: "Appended to the window subtitle while a filter is active. 1: number of shown entries")
         }
         return text
     }
@@ -476,8 +473,9 @@ final class LogViewerModel {
         let issues = loadIssues
         guard !issues.isEmpty else { return nil }
         let total = loadedFiles.count
-        if issues.count == 1 && total == 1 { return "The file could not be loaded" }
-        return "\(issues.count) of \(total) files could not be loaded"
+        if issues.count == 1 && total == 1 { return String(localized: "The file could not be loaded", comment: "Load issue banner for a single file") }
+        return String(localized: "\(issues.count.formatted(.number)) of \(total.formatted(.number)) files could not be loaded",
+                      comment: "Load issue banner. 1: number of failed files, 2: number of requested files")
     }
 
     // MARK: - Rotated files

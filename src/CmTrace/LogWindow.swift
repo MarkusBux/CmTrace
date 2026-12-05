@@ -16,6 +16,9 @@ private struct PendingOpen: Identifiable {
 
 /// The content of one log viewer window.
 struct LogWindow: View {
+    /// The id of the `OpenRequest` this window was opened for, `nil` for a plain new window
+    var requestID: OpenRequest.ID?
+
     @State private var model = LogViewerModel()
     @State private var selection: LogItem.ID?
     @State private var isImporterPresented = false
@@ -30,6 +33,8 @@ struct LogWindow: View {
     @State private var showsGoToTime = false
     @State private var scrollRequest: ScrollRequest?
     @State private var didSetUp = false
+    @State private var windowID = UUID()
+    @FocusState private var isSearchFocused: Bool
     /// Security scopes that stay open while files are followed
     @State private var heldScopes: [URL] = []
     @State private var suggestedTokens: [LogFilterToken] = []
@@ -38,7 +43,7 @@ struct LogWindow: View {
     @AppStorage(PreferenceKey.highlightWarningMessages) private var defaultHighlightWarnings = false
     @AppStorage(PreferenceKey.presentOpenFileDialogOnLoad) private var presentOpenDialogOnLoad = false
     @Environment(\.openWindow) private var openWindow
-    private var router = OpenRequestRouter.shared
+    private let router = OpenRequestRouter.shared
     private let folderAccess = FolderAccessStore()
 
     var body: some View {
@@ -105,25 +110,22 @@ struct LogWindow: View {
             GoToTimeSheet(initial: goToTimeInitialDate) { goTo($0) }
         }
         .onAppear {
-            router.openNewWindow = { openWindow(id: "log") }
             guard !didSetUp else { return }
             didSetUp = true
             model.highlightErrors = defaultHighlightErrors
             model.highlightWarnings = defaultHighlightWarnings
-            claimPendingFiles()
+            let start = router.windowAppeared(windowID: windowID,
+                                              requestID: requestID,
+                                              openWindow: { openWindow(id: "log", value: $0) },
+                                              accept: { urls in
+                                                  // The open dialog may already be showing in a window that was just created
+                                                  isImporterPresented = false
+                                                  requestOpen(urls)
+                                              },
+                                              launchDidFinish: { presentOpenDialogIfWanted(.empty) })
+            if case .files(let urls) = start { requestOpen(urls) }
+            presentOpenDialogIfWanted(start)
         }
-        .task {
-            // Wait until Finder/Dock requests had the chance to reach this window (see OpenRequestRouter)
-            try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled else { return }
-            if WindowPreferences.shouldPresentOpenDialog(setting: presentOpenDialogOnLoad,
-                                                         hasLoadedData: model.hasLoadedData,
-                                                         isLoading: model.isLoading || loadTask != nil || pendingOpen != nil,
-                                                         hasPendingFiles: !router.pending.isEmpty) {
-                isImporterPresented = true
-            }
-        }
-        .onChange(of: router.pending) { claimPendingFiles() }
         .onChange(of: model.loadIssues) { _, issues in
             // Following a file can fail later on
             if !issues.isEmpty { showsLoadIssues = true }
@@ -134,6 +136,26 @@ struct LogWindow: View {
                     suggestedTokens: $suggestedTokens,
                     prompt: "Filter messages") { token in
             FilterTokenLabel(token: token)
+        }
+        .searchFocused($isSearchFocused)
+        .touchBar {
+            Button { isSearchFocused = true } label: {
+                Label("Search", systemImage: "magnifyingglass")
+            }
+            .accessibilityLabel("Search")
+            Toggle(isOn: $model.highlightErrors) {
+                Label("Highlight Errors", systemImage: model.highlightErrors ? "xmark.octagon.fill" : "xmark.octagon")
+            }
+            Toggle(isOn: $model.highlightWarnings) {
+                Label("Highlight Warnings", systemImage: model.highlightWarnings ? "exclamationmark.triangle.fill" : "exclamationmark.triangle")
+            }
+            Toggle(isOn: $showsInspector) {
+                Label("Inspector", systemImage: "sidebar.trailing")
+            }
+            Toggle(isOn: followBinding) {
+                Label("Follow", systemImage: "dot.radiowaves.forward")
+            }
+            .disabled(!model.hasLoadedData)
         }
         .onChange(of: model.searchText) { updateSuggestions() }
         .onChange(of: model.tokens) { updateSuggestions() }
@@ -194,10 +216,17 @@ struct LogWindow: View {
         } message: { pending in
             Text("Also load \(pending.related.map(\.lastPathComponent).formatted(.list(type: .and)))?")
         }
-        .onDisappear {
+        .background(WindowCloseObserver {
             loadTask?.cancel()
             model.stopFollowing()
             releaseScopes()
+            router.windowGone(windowID)
+        })
+    }
+
+    private func presentOpenDialogIfWanted(_ start: WindowStart) {
+        if WindowPreferences.shouldPresentOpenDialog(setting: presentOpenDialogOnLoad, start: start) {
+            isImporterPresented = true
         }
     }
 
@@ -248,12 +277,6 @@ struct LogWindow: View {
         suggestedTokens = model.suggestedTokens(for: model.searchText)
     }
 
-    /// An empty window takes over the files that Finder or Dock asked to open
-    private func claimPendingFiles() {
-        guard !router.pending.isEmpty, !model.hasLoadedData, !model.isLoading else { return }
-        requestOpen(router.take())
-    }
-
     private func openRecent(_ url: URL) {
         // Without a bookmark the sandbox may still allow the file, e.g. if it was opened from the Finder
         requestOpen([folderAccess.resolvedFile(at: url) ?? url])
@@ -286,6 +309,7 @@ struct LogWindow: View {
     /// Asks whether rotated counterparts should be loaded as well, then loads
     private func requestOpen(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
+        router.windowIsBusy(windowID)
         let related = model.relatedRotatedFiles(for: urls)
         if related.isEmpty {
             startLoading(urls, opened: urls)
@@ -369,6 +393,8 @@ private struct FollowIndicator: View {
             .symbolEffect(.pulse)
             .foregroundStyle(.green)
             .font(.caption)
+            .accessibilityLabel("Following")
+            .accessibilityHint("New entries are shown as they are written to the files")
     }
 }
 
@@ -386,6 +412,7 @@ private struct TimeRangeBar: View {
             Button("Clear", systemImage: "xmark.circle.fill", action: clear)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
+                .accessibilityLabel("Clear time range")
                 .help("Show all entries again")
         }
         .padding(8)
@@ -424,6 +451,7 @@ private struct LoadIssuesBanner: View {
                 }
             Spacer()
             Button("Dismiss", systemImage: "xmark", action: dismiss)
+                .accessibilityLabel("Dismiss load issues")
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
         }
@@ -452,4 +480,45 @@ private struct LoadingView: View {
 
 #Preview {
     LogWindow()
+}
+
+/// Calls `onClose` when the window that hosts the view closes.
+///
+/// `onDisappear` is not suitable for this: SwiftUI also calls it for a window that stays open.
+private struct WindowCloseObserver: NSViewRepresentable {
+    let onClose: () -> Void
+
+    final class ObserverView: NSView {
+        var onClose: () -> Void = {}
+        private var observer: NSObjectProtocol?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard let window else { return }
+            observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    // SwiftUI posts this for the first window of a launch that opens files, although the window is shown afterwards.
+                    // A window that was never visible is not really closing.
+                    guard window.isVisible else { return }
+                    self?.onClose()
+                }
+            }
+        }
+
+        isolated deinit {
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+        }
+    }
+
+    func makeNSView(context: Context) -> ObserverView {
+        let view = ObserverView()
+        view.setAccessibilityElement(false)
+        return view
+    }
+
+    func updateNSView(_ view: ObserverView, context: Context) {
+        view.onClose = onClose
+    }
 }

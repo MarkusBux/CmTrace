@@ -120,6 +120,8 @@ private struct ErrorCodeChips: View {
         FlowLayout(spacing: 6) {
             ForEach(codes, id: \.self) { code in
                 Button(code) { presented = code }
+                    .accessibilityLabel("Error code \(code)")
+                    .accessibilityHint("Shows the meaning of the error code")
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .font(.body.monospaced())

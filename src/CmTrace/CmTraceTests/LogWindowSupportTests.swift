@@ -136,11 +136,139 @@ struct WindowPreferencesTests {
         #expect(PreferenceKey.presentOpenFileDialogOnLoad == "presentOpenFileDialogOnLoad")
     }
 
-    @Test func openDialogOnlyForEmptyIdleWindowWithSetting() {
-        #expect(WindowPreferences.shouldPresentOpenDialog(setting: true, hasLoadedData: false, isLoading: false, hasPendingFiles: false))
-        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: false, hasLoadedData: false, isLoading: false, hasPendingFiles: false))
-        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, hasLoadedData: true, isLoading: false, hasPendingFiles: false))
-        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, hasLoadedData: false, isLoading: true, hasPendingFiles: false))
-        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, hasLoadedData: false, isLoading: false, hasPendingFiles: true))
+    @Test func openDialogOnlyForPlainNewWindowWithSetting() {
+        #expect(WindowPreferences.shouldPresentOpenDialog(setting: true, start: .empty))
+        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: false, start: .empty))
+        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, start: .files([URL(fileURLWithPath: "/tmp/a.log")])))
+        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, start: .restored))
+    }
+}
+
+@MainActor
+struct OpenRequestRouterTests {
+    let a = URL(fileURLWithPath: "/tmp/a.log")
+    let b = URL(fileURLWithPath: "/tmp/b.log")
+
+    /// A stand-in for a window: records what it was asked to open
+    final class FakeWindow {
+        var accepted: [[URL]] = []
+        var start: WindowStart?
+        let id = UUID()
+    }
+
+    final class Opener {
+        var opened: [OpenRequest.ID] = []
+    }
+
+    private func appear(_ router: OpenRequestRouter, _ window: FakeWindow, requestID: OpenRequest.ID? = nil, opener: Opener = Opener()) {
+        window.start = router.windowAppeared(windowID: window.id, requestID: requestID,
+                                             openWindow: { opener.opened.append($0) },
+                                             accept: { window.accepted.append($0) })
+    }
+
+    @Test func coldLaunchRequestBeforeWindowIsTakenByFirstWindow() {
+        let router = OpenRequestRouter()
+        router.enqueue([a])
+        router.enqueue([b])
+        let opener = Opener()
+        let first = FakeWindow()
+        appear(router, first, opener: opener)
+        #expect(first.start == .files([a]))     // exactly one window shows the first request, no dialog
+        #expect(opener.opened.count == 1)       // the second request gets its own window
+        #expect(router.pending.isEmpty)
+        #expect(first.accepted.isEmpty)
+    }
+
+    @Test func coldLaunchWindowBeforeRequestClaimsIt() {
+        let router = OpenRequestRouter()
+        let opener = Opener()
+        let first = FakeWindow()
+        appear(router, first, opener: opener)
+        #expect(first.start == .launching)      // no open dialog while files may still arrive
+        router.enqueue([a])
+        #expect(first.accepted == [[a]])
+        #expect(opener.opened.isEmpty)          // no additional window
+    }
+
+    @Test func requestOpensNewWindowWhenAllWindowsHaveFiles() {
+        let router = OpenRequestRouter()
+        let opener = Opener()
+        let first = FakeWindow()
+        appear(router, first, opener: opener)
+        router.windowIsBusy(first.id)
+        router.enqueue([a, b])
+        #expect(first.accepted.isEmpty)
+        let requestID = try! #require(opener.opened.first)
+        #expect(opener.opened.count == 1)
+        // The new window carries the request id and gets exactly these files
+        let second = FakeWindow()
+        appear(router, second, requestID: requestID, opener: opener)
+        #expect(second.start == .files([a, b]))
+    }
+
+    @Test func idleWindowIsClaimedOnlyOnce() {
+        let router = OpenRequestRouter()
+        let opener = Opener()
+        let first = FakeWindow()
+        appear(router, first, opener: opener)
+        router.enqueue([a])
+        router.enqueue([b])
+        #expect(first.accepted == [[a]])
+        #expect(opener.opened.count == 1)
+    }
+
+    @Test func closedWindowIsNotClaimed() {
+        let router = OpenRequestRouter()
+        let opener = Opener()
+        let first = FakeWindow()
+        appear(router, first, opener: opener)
+        router.windowGone(first.id)
+        router.enqueue([a])
+        #expect(first.accepted.isEmpty)
+        #expect(opener.opened.count == 1)
+    }
+
+    @Test func restoredWindowWithUnknownRequestStaysEmptyAndCanBeClaimed() {
+        let router = OpenRequestRouter()
+        let window = FakeWindow()
+        appear(router, window, requestID: UUID())
+        #expect(window.start == .restored)
+        router.enqueue([a])
+        #expect(window.accepted == [[a]])
+    }
+
+    @Test func firstWindowPresentsDialogOnlyAfterLaunchFinishedIfStillEmpty() {
+        let router = OpenRequestRouter()
+        var launchFinished = 0
+        let window = FakeWindow()
+        window.start = router.windowAppeared(windowID: window.id, requestID: nil, openWindow: { _ in },
+                                             accept: { _ in }, launchDidFinish: { launchFinished += 1 })
+        #expect(window.start == .launching)
+        #expect(!WindowPreferences.shouldPresentOpenDialog(setting: true, start: .launching))
+        router.launchDidFinish()
+        #expect(launchFinished == 1)
+        router.launchDidFinish()
+        #expect(launchFinished == 1)
+    }
+
+    @Test func windowThatGotFilesDuringLaunchIsNotToldToPresentDialog() {
+        let router = OpenRequestRouter()
+        var launchFinished = 0
+        let window = FakeWindow()
+        _ = router.windowAppeared(windowID: window.id, requestID: nil, openWindow: { _ in },
+                                  accept: { window.accepted.append($0) }, launchDidFinish: { launchFinished += 1 })
+        router.enqueue([a])
+        router.launchDidFinish()
+        #expect(window.accepted == [[a]])
+        #expect(launchFinished == 0)
+    }
+
+    @Test func plainNewWindowAfterLaunchIsEmptyAndPresentsDialog() {
+        let router = OpenRequestRouter()
+        router.launchDidFinish()
+        let window = FakeWindow()
+        appear(router, window)
+        #expect(window.start == .empty)
+        #expect(WindowPreferences.shouldPresentOpenDialog(setting: true, start: window.start ?? .restored))
     }
 }

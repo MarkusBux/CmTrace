@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import AppKit
 import CmTraceParser
 
 typealias LogLevel = LogEntry.Severity
@@ -87,17 +86,5 @@ extension String {
     nonisolated var firstLine: String {
         guard let end = firstIndex(where: \.isNewline) else { return self }
         return String(self[..<end])
-    }
-}
-
-extension LogEntry.Severity {
-    /// Color used to mark entries of this severity, `nil` if the severity is not marked
-    var color: NSColor? {
-        switch self {
-        case .information: .systemBlue
-        case .warning: .systemYellow
-        case .error: .systemRed
-        case .unknown: nil
-        }
     }
 }

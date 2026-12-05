@@ -332,6 +332,15 @@ final class LogViewerModel {
         return suggestions.filter { !tokens.contains($0) }
     }
 
+    /// Adds or removes `token` from the applied tokens
+    func setToken(_ token: LogFilterToken, active: Bool) {
+        if active {
+            if !tokens.contains(token) { tokens.append(token) }
+        } else {
+            tokens.removeAll { $0 == token }
+        }
+    }
+
     // MARK: - Derived value computation
     private func allEntriesDidChange() {
         sortedEntries = Self.sort(allEntries, by: sortOrder)

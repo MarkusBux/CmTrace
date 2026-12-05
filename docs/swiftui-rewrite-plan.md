@@ -3,8 +3,8 @@
 This document is the single source of truth for continuing the SwiftUI rewrite. It is IDE-independent: everything needed to pick up the work is here.
 
 - **Branch:** `swiftui-rewrite` (based on `origin/main` @ `3a935b8`)
-- **Last completed commit:** Phase 5 (see `git log`)
-- **Next step:** Phase 6 + 7 (see "Next work package").
+- **Last completed commit:** Phase 7 (see `git log`)
+- **Next step:** Phase 8 + 9 (see "Next work package").
 
 ## Decisions (by the project owner)
 - **Platform and app shape:**
@@ -50,6 +50,7 @@ AppDelegate (@NSApplicationDelegateAdaptor)  Finder/Dock file opening only
 | 7 | Feedback for empty/unreadable files | Done (Phases 0, 3: banner with details). |
 | 8 | "File" column with multiple files | Done (Phase 3). |
 | 9 | MSI verbose log parser | Done (Phase 0). |
+| – | Filter tokens (severity, component, file) and toolbar filter menu | Done (Phase 7). |
 
 ## Phase status
 | Phase | Content | Status / commit |
@@ -61,21 +62,26 @@ AppDelegate (@NSApplicationDelegateAdaptor)  Finder/Dock file opening only
 | A | Sandbox folder access for rotated logs; sortable message column | ✅ `74ce2e3` |
 | 4 | Inspector (`LogDetailView`), error-code popover with bundled `ErrorCodes.json`, "±5 min" and time-range indicator | ✅ `89bfbd4` |
 | 5 | Highlight toggles, `.commands` incl. Open Recent, Finder/Dock open, Go to Time, copy, CSV export | ✅ (commit "Phase 5", see `git log`) |
-| 6 | Settings scene with `@AppStorage`: `highlightWarningMessages`, `highlightErrorMessages`, `presentOpenFileDialogOnLoad`; remove `AppPreferences.swift` | ⏳ |
-| 7 | Filter tokens in `.searchable(text:tokens:suggestedTokens:)` using `model.suggestedTokens(for:)` | ⏳ |
+| 6 | Settings scene with `@AppStorage` (highlight settings are initial values only, no write-back); open dialog for new empty windows; `AppPreferences.swift` removed | ✅ `cbaed69` |
+| 7 | Filter tokens in `.searchable(text:tokens:suggestedTokens:)`, toolbar filter menu | ✅ (commit "Phase 7", see `git log`) |
 | 8 | Live tail UI: "Follow" toggle (⇧⌘F), file watching, merge new entries, auto-scroll only at bottom | ⏳ |
 | 9 | Touch Bar (`.touchBar`), accessibility, localization readiness, cleanup, README | ⏳ |
 
-## Next work package (Phase 6 + 7)
-**Phase 6: Settings**
-- `Settings { SettingsView() }` with `@AppStorage` for `highlightWarningMessages`, `highlightErrorMessages`, `presentOpenFileDialogOnLoad` (same keys as the old app).
-- Replace the `AppPreferences.shared` use in `LogWindow` (initial highlight values and write-back) with `@AppStorage`, then delete `AppPreferences.swift` (and its pbxproj entries and logger).
-- Implement `presentOpenFileDialogOnLoad`: show the open panel when a new empty window appears.
+## Next work package (Phase 8 + 9)
+**Phase 8: Live tail UI**
+- "Follow" toggle (⇧⌘F), file watching with the package API (`parseInitial` / `parseAppended`), merge new entries into the model, auto-scroll only when the table is at the bottom.
 
-**Phase 7: Filter tokens**
-- `.searchable(text:tokens:suggestedTokens:)` bound to `model.searchText` / `model.tokens`, suggestions from `model.suggestedTokens(for:)`; token display text for severity, component and file.
+**Phase 9: Polish**
+- Touch Bar (`.touchBar`), accessibility, localization readiness, cleanup, README.
 
-**Manual checks needed after Phase 5 (nothing below was visually verified):**
+**Phase 6/7 notes:**
+- `presentOpenFileDialogOnLoad`: `LogWindow` waits 400 ms (longer than the 200 ms of `OpenRequestRouter`), then presents the importer only if the window is still empty, idle and no files are pending (`WindowPreferences.shouldPresentOpenDialog`). Window state restoration does not restore files (the model is not persisted), so restored windows count as empty.
+- Filter menu: components are listed only if fewer than 50 distinct ones exist; files only if more than one file is loaded.
+
+**Manual checks needed after Phase 7 (nothing below was visually verified):**
+- Settings window, and that the highlight toggles in a window do not change the defaults.
+- Open dialog on a new empty window with the setting on (also: not shown for Finder/Dock open).
+- Search field tokens: suggestions while typing, token chips with icons, toolbar filter menu, subtitle "(Filtered: m)".
 - Folder access panel for rotated files and the bookmark reuse on the second open.
 - Scrolling in Go to Time (`TableScroller` finds the `NSTableView` behind `Table` and calls `scrollRowToVisible`, then centers the row).
 - ⌘C via `.onCopyCommand` on the Table, context menu, File menu (Open Recent, CSV export with the new read-write entitlement), View menu toggles.

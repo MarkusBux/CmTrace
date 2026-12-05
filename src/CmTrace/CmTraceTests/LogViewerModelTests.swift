@@ -113,6 +113,37 @@ struct LogViewerModelTests {
         #expect(model.suggestedTokens(for: "content").isEmpty)
     }
 
+    @Test func suggestionsIgnoreCaseAndWhitespace() {
+        let model = Self.sampleModel()
+        #expect(model.suggestedTokens(for: "  ").isEmpty)
+        #expect(model.suggestedTokens(for: "APPENF") == [.component("AppEnforce")])
+        #expect(model.suggestedTokens(for: " ERROR ").contains(.severity(.error)))
+        #expect(model.suggestedTokens(for: "zzz").isEmpty)
+    }
+
+    @Test func suggestionsAreLimitedForComponents() {
+        let items = (0..<60).map { Self.item($0, TimeInterval($0), "m", component: "Comp\($0)") }
+        let model = LogViewerModel(entries: items, files: [Self.fileA])
+        #expect(model.suggestedTokens(for: "comp").count == 20)
+    }
+
+    @Test func setTokenAddsOnceAndRemoves() {
+        let model = Self.sampleModel()
+        model.setToken(.severity(.error), active: true)
+        model.setToken(.severity(.error), active: true)
+        #expect(model.tokens == [.severity(.error)])
+        #expect(model.visibleEntries.map(\.id) == [1])
+        model.setToken(.severity(.error), active: false)
+        #expect(model.tokens.isEmpty)
+        #expect(model.visibleEntries.count == 5)
+    }
+
+    @Test func subtitleReflectsTokenFilter() {
+        let model = Self.sampleModel()
+        model.setToken(.severity(.warning), active: true)
+        #expect(model.subtitle.hasSuffix("(Filtered: 2)"))
+    }
+
     @Test func tokenIdsAreUnique() {
         let tokens: [LogFilterToken] = [.severity(.error), .severity(.warning), .component("x"), .file(Self.fileA), .file(Self.fileB)]
         #expect(Set(tokens.map(\.id)).count == tokens.count)

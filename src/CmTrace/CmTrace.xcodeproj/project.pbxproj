@@ -29,6 +29,7 @@
 		AE3AD89ECCC0F08E7CB3389D /* AppRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3AD89ECCC0F08E7CB3389D /* AppRouting.swift */; };
 		AE96FA9584B62AE81D44DD3D /* LogCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD96FA9584B62AE81D44DD3D /* LogCommands.swift */; };
 		AEA6CB6CBF5F727068B292E3 /* GoToTimeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA6CB6CBF5F727068B292E3 /* GoToTimeSheet.swift */; };
+		AF02A11AA11AA11AA11AB001 /* FilterTokenViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF02A11AA11AA11AA11AA001 /* FilterTokenViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -67,6 +68,7 @@
 		AD3AD89ECCC0F08E7CB3389D /* AppRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouting.swift; sourceTree = "<group>"; };
 		AD96FA9584B62AE81D44DD3D /* LogCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogCommands.swift; sourceTree = "<group>"; };
 		ADA6CB6CBF5F727068B292E3 /* GoToTimeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoToTimeSheet.swift; sourceTree = "<group>"; };
+		AF02A11AA11AA11AA11AA001 /* FilterTokenViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterTokenViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -104,6 +106,7 @@
 				AA52B433A9481BE807E9EB3A /* CmTraceApp.swift */,
 				DF4ED41C258347FB009FCA87 /* AppDelegate.swift */,
 				AF01A11AA11AA11AA11AA001 /* SettingsView.swift */,
+				AF02A11AA11AA11AA11AA001 /* FilterTokenViews.swift */,
 				DF4ED42025834802009FCA87 /* Assets.xcassets */,
 				DF4ED42625834802009FCA87 /* CmTrace.entitlements */,
 				DF8CA9B3258A38C200626ACF /* Helper */,
@@ -280,6 +283,7 @@
 				ABA45DAE8EA009CCDF06A7A1 /* LogWindow.swift in Sources */,
 				AB52B433A9481BE807E9EB3A /* CmTraceApp.swift in Sources */,
 				AF01A11AA11AA11AA11AB001 /* SettingsView.swift in Sources */,
+				AF02A11AA11AA11AA11AB001 /* FilterTokenViews.swift in Sources */,
 				AF01A11AA11AA11AA11AB002 /* WindowPreferences.swift in Sources */,
 				DF8CA9B5258A38DF00626ACF /* Logger+CmTrace.swift in Sources */,
 				DF4ED44025838FDA009FCA87 /* LogItem.swift in Sources */,

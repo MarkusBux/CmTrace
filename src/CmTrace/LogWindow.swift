@@ -30,6 +30,7 @@ struct LogWindow: View {
     @State private var showsGoToTime = false
     @State private var scrollRequest: ScrollRequest?
     @State private var didSetUp = false
+    @State private var suggestedTokens: [LogFilterToken] = []
     // Read-only: the highlight settings are initial values, changes in a window stay in that window
     @AppStorage(PreferenceKey.highlightErrorMessages) private var defaultHighlightErrors = false
     @AppStorage(PreferenceKey.highlightWarningMessages) private var defaultHighlightWarnings = false
@@ -120,6 +121,15 @@ struct LogWindow: View {
         }
         .onChange(of: router.pending) { claimPendingFiles() }
         .onChange(of: selection) { selectedItem = model.visibleEntry(withID: selection) }
+        .searchable(text: $model.searchText,
+                    tokens: $model.tokens,
+                    suggestedTokens: $suggestedTokens,
+                    prompt: "Filter messages") { token in
+            FilterTokenLabel(token: token)
+        }
+        .onChange(of: model.searchText) { updateSuggestions() }
+        .onChange(of: model.tokens) { updateSuggestions() }
+        .onChange(of: model.loadedFiles) { updateSuggestions() }
         .navigationSubtitle(model.subtitle)
         .toolbar {
             ToolbarItemGroup {
@@ -131,6 +141,9 @@ struct LogWindow: View {
                     Label("Highlight Warnings", systemImage: model.highlightWarnings ? "exclamationmark.triangle.fill" : "exclamationmark.triangle")
                 }
                 .help("Mark messages that look like warnings")
+            }
+            ToolbarItem {
+                FilterMenu(model: model)
             }
             ToolbarItem {
                 Toggle("Inspector", systemImage: "sidebar.trailing", isOn: $showsInspector)
@@ -164,6 +177,10 @@ struct LogWindow: View {
             Text("Also load \(pending.related.map(\.lastPathComponent).formatted(.list(type: .and)))?")
         }
         .onDisappear { loadTask?.cancel() }
+    }
+
+    private func updateSuggestions() {
+        suggestedTokens = model.suggestedTokens(for: model.searchText)
     }
 
     /// An empty window takes over the files that Finder or Dock asked to open

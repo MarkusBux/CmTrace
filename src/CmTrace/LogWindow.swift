@@ -153,7 +153,12 @@ struct LogWindow: View {
                 Label("Inspector", systemImage: "sidebar.trailing")
             }
             Toggle(isOn: followBinding) {
-                Label("Follow", systemImage: "dot.radiowaves.forward")
+                Label {
+                    Text("Follow")
+                } icon: {
+                    Image(systemName: "dot.radiowaves.forward")
+                        .symbolEffect(.variableColor.iterative, isActive: model.isFollowing)
+                }
             }
             .disabled(!model.hasLoadedData)
         }
@@ -174,13 +179,17 @@ struct LogWindow: View {
             }
             ToolbarItem {
                 Toggle(isOn: followBinding) {
-                    Label("Follow", systemImage: "dot.radiowaves.forward")
+                    Label {
+                        Text("Follow")
+                    } icon: {
+                        Image(systemName: "dot.radiowaves.forward")
+                            .symbolEffect(.variableColor.iterative, isActive: model.isFollowing)
+                    }
                 }
                 .disabled(!model.hasLoadedData)
+                .accessibilityValue(model.isFollowing ? "On" : "Off")
+                .accessibilityHint("New entries are shown as they are written to the files")
                 .help("Show new entries as they are written to the files")
-            }
-            ToolbarItem(placement: .status) {
-                if model.isFollowing { FollowIndicator() }
             }
             ToolbarItem {
                 FilterMenu(model: model)
@@ -383,18 +392,6 @@ struct LogWindow: View {
         selection = nil
         selectedItem = nil
         showsLoadIssues = !model.loadIssues.isEmpty
-    }
-}
-
-/// Marks that the files are followed
-private struct FollowIndicator: View {
-    var body: some View {
-        Label("Following", systemImage: "circle.fill")
-            .symbolEffect(.pulse)
-            .foregroundStyle(.green)
-            .font(.caption)
-            .accessibilityLabel("Following")
-            .accessibilityHint("New entries are shown as they are written to the files")
     }
 }
 

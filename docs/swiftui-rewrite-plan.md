@@ -104,7 +104,7 @@ Nothing below was visually verified (no UI access). Check in the app:
 - Follow toggle in the toolbar and View menu (⇧⌘F): enabled only with files loaded, state matches the menu.
 - New entries appear while following (also with a real writing process, preallocated/NUL-padded CM logs, rotation `.log` to `.lo_`).
 - Auto-scroll only when the table was at the bottom (scroll up: no jump; scroll back down: follows again). Only for the default timestamp-ascending sort.
-- "Following" indicator in the toolbar (pulse animation).
+- Follow toggle icon animates (variable color) only while following; toolbar items do not shift.
 - File deleted or access lost while following: banner appears and following of that file stops.
 - Security scope stays valid while following in the sandbox (file opened via panel, Open Recent and a rotated sibling via folder access).
 - Following multiple files, and loading other files while Follow is on.

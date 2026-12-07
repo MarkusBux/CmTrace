@@ -1,7 +1,62 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "—" : {
 
+    },
+    "Also load %@?" : {
+
+    },
+    "Code" : {
+
+    },
+    "Error codes" : {
+
+    },
+    "Facility" : {
+
+    },
+    "Go to Time" : {
+
+    },
+    "Loading %@ of %@ files…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Loading %1$@ of %2$@ files…"
+          }
+        }
+      }
+    },
+    "Message" : {
+
+    },
+    "No description available" : {
+
+    },
+    "Open a .log or .lo_ file, or drop it onto this window." : {
+
+    },
+    "Select a row to see its details." : {
+
+    },
+    "Severity" : {
+
+    },
+    "Time range: %@ – %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Time range: %1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "Win32 error" : {
+
+    }
   },
   "version" : "1.0"
 }

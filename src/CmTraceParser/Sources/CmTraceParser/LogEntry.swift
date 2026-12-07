@@ -23,7 +23,7 @@ public struct LogEntry: Sendable, Hashable {
          logFile file:String? = nil,
          context:String? = nil) {
         self.message = message
-        self.timestamp = timestamp ?? Date(timeIntervalSince1970: 0)
+        self.timestamp = timestamp
         self.threadId = threadId
         self.component = component
         self.logLevel = level
@@ -49,7 +49,8 @@ public struct LogEntry: Sendable, Hashable {
         )
     }
     
-    public var timestamp:Date
+    /// `nil` if the entry has no timestamp or it could not be parsed
+    public var timestamp:Date?
     public var threadId:Int?
     public var message:String
     public var component:String?

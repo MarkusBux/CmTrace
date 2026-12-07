@@ -54,7 +54,7 @@ struct ParsingTests {
         #expect(first.component == "SMS_SERVICE_CONNECTOR_GenericDownloadWorker")
         // No offset in the time attribute: interpreted as local time.
         let expected = TestSupport.local(2022, 11, 29, 13, 59, 35, millis: 672)
-        #expect(abs(first.timestamp.timeIntervalSince(expected)) < 0.01)
+        #expect(TestSupport.isClose(first.timestamp, expected))
     }
 
     @Test func lastEntryIsNotDropped() async throws {
@@ -92,7 +92,7 @@ struct ParsingTests {
     @Test func data3SecondEntryTimestamp() async throws {
         let entries = await TestSupport.parse(MockData.Data3)
         let expected = TestSupport.local(2022, 11, 30, 0, 0, 57, millis: 694)
-        #expect(abs(entries[1].timestamp.timeIntervalSince(expected)) < 0.01)
+        #expect(TestSupport.isClose(entries[1].timestamp, expected))
     }
 
     @Test func entryGluedToPreviousLineIsSplit() async {
@@ -107,7 +107,7 @@ struct ParsingTests {
         let entries = await TestSupport.parse(MockData.Data4)
         let first = entries[0]
         #expect(first.message == "This is some dummy test]LOG]!><time=\"00:00:13.4128412\" date=\"11-30-2022\" component=\"Microsoft.ConfigurationManager.AdminService\" context=\"\" type=\"1\" thread=\"12\" file=\"\">")
-        #expect(first.timestamp == Date(timeIntervalSince1970: 0))
+        #expect(first.timestamp == nil)
         #expect(first.component == nil)
         #expect(first.logLevel == .information)
     }
@@ -117,7 +117,7 @@ struct ParsingTests {
         let entries = await TestSupport.parse(MockData.Data2)
         let first = try #require(entries.first)
         let expected = TestSupport.utc(2022, 11, 30, 0, 3, 34, millis: 174)
-        #expect(abs(first.timestamp.timeIntervalSince(expected)) < 0.01)
+        #expect(TestSupport.isClose(first.timestamp, expected))
         #expect(first.component == "SMS_COLLECTION_EVALUATOR")
         #expect(first.threadId == 4844)
         #expect(first.logLevel == .information)
@@ -127,7 +127,7 @@ struct ParsingTests {
     @Test func cmTraceParser2LastTimestamp() async throws {
         let entries = await TestSupport.parse(MockData.Data2)
         let last = try #require(entries.last)
-        #expect(abs(last.timestamp.timeIntervalSince(TestSupport.utc(2022, 11, 30, 0, 8, 34, millis: 194))) < 0.01)
+        #expect(TestSupport.isClose(last.timestamp, TestSupport.utc(2022, 11, 30, 0, 8, 34, millis: 194)))
         #expect(last.message == "PF: Processing of file extensions starts ")
     }
 
@@ -195,16 +195,32 @@ struct RegistryAndLoaderTests {
 
         let entries = try await CmLogFileLoader.default.parse(fileAt: url)
         #expect(entries.count == 17)
-        #expect(entries.allSatisfy { $0.timestamp != Date(timeIntervalSince1970: 0) })
+        #expect(entries.allSatisfy { $0.timestamp != nil })
     }
 
-    @Test func loaderReturnsNoEntriesForNulOnlyFile() async throws {
+    @Test("loader throws noContent for empty, whitespace-only and NUL-only files",
+          arguments: [Data(), Data("  \r\n\n \t".utf8), Data(repeating: 0, count: 4096), Data([0xFF, 0xFE, 0, 0, 0, 0])])
+    func loaderThrowsNoContent(data: Data) async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("cmtrace-\(UUID().uuidString).log")
-        try Data(repeating: 0, count: 4096).write(to: url)
+        try data.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        let entries = try await CmLogFileLoader.default.parse(fileAt: url)
-        #expect(entries.isEmpty)
+        await #expect(throws: LogFileLoaderError.noContent) {
+            _ = try await CmLogFileLoader.default.parse(fileAt: url)
+        }
+    }
+
+    @Test func loaderPropagatesReadErrors() async {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cmtrace-\(UUID().uuidString).log")
+        await #expect(throws: CocoaError.self) {
+            _ = try await CmLogFileLoader.default.parse(fileAt: url)
+        }
+    }
+
+    @Test func loaderErrorsHaveDescriptions() {
+        #expect(LogFileLoaderError.noContent.errorDescription == "The file has no log content.")
+        #expect(LogFileLoaderError.unsupportedFormat.errorDescription == "The log format is not supported.")
+        #expect(LogFileLoaderError.noContent.localizedDescription == "The file has no log content.")
     }
 
     @Test func loaderThrowsForUnknownContent() async throws {
@@ -212,7 +228,7 @@ struct RegistryAndLoaderTests {
         try "nothing\nto\nsee here\n".write(to: url, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        await #expect(throws: (any Error).self) {
+        await #expect(throws: LogFileLoaderError.unsupportedFormat) {
             _ = try await CmLogFileLoader.default.parse(fileAt: url)
         }
     }
@@ -260,25 +276,25 @@ struct SetupAndWorkerTests {
 
     @Test func setupSlashEntries() async throws {
         let entries = await TestSupport.parse(MockData.SetupSlash)
-        #expect(abs(entries[1].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 33, 13))) < 0.01)
+        #expect(TestSupport.isClose(entries[1].timestamp, TestSupport.local(2019, 2, 19, 15, 33, 13)))
         #expect(entries[1].message == "SMSBGB Setup Started....")
         #expect(entries[1].logLevel == .information)
         #expect(entries[1].component == nil)
         #expect(entries[1].threadId == nil)
         #expect(entries[2].message.hasSuffix("SMSBGB 0\n        second line of the parameters"))
-        #expect(abs(entries[3].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 33, 15))) < 0.01)
+        #expect(TestSupport.isClose(entries[3].timestamp, TestSupport.local(2019, 2, 19, 15, 33, 15)))
     }
 
     @Test func setupDashTimestamps() async throws {
         let entries = await TestSupport.parse(MockData.SetupDash)
-        #expect(abs(entries[0].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 28, 13))) < 0.01)
-        #expect(abs(entries[3].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 16, 35, 22))) < 0.01)
+        #expect(TestSupport.isClose(entries[0].timestamp, TestSupport.local(2019, 2, 19, 15, 28, 13)))
+        #expect(TestSupport.isClose(entries[3].timestamp, TestSupport.local(2019, 2, 19, 16, 35, 22)))
     }
 
     @Test func setupNamedTimestamps() async throws {
         let entries = await TestSupport.parse(MockData.SetupNamed)
-        #expect(abs(entries[0].timestamp.timeIntervalSince(TestSupport.local(2026, 9, 14, 8, 34, 48))) < 0.01)
-        #expect(abs(entries[2].timestamp.timeIntervalSince(TestSupport.local(2026, 9, 1, 9, 5, 7))) < 0.01)
+        #expect(TestSupport.isClose(entries[0].timestamp, TestSupport.local(2026, 9, 14, 8, 34, 48)))
+        #expect(TestSupport.isClose(entries[2].timestamp, TestSupport.local(2026, 9, 1, 9, 5, 7)))
         #expect(entries[1].message.hasPrefix("Registered DLL"))
     }
 
@@ -289,10 +305,10 @@ struct SetupAndWorkerTests {
         #expect(first.threadId == 8)
         #expect(first.context == "PID:3816")
         #expect(first.logLevel == .information)
-        #expect(abs(first.timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 29, 42))) < 0.01)
+        #expect(TestSupport.isClose(first.timestamp, TestSupport.local(2019, 2, 19, 15, 29, 42)))
         #expect(entries[2].threadId == 12)
         #expect(entries[2].message.hasSuffix("businessappprocess.box\ncontinuation of the previous message"))
-        #expect(abs(entries[3].timestamp.timeIntervalSince(TestSupport.local(2019, 2, 19, 15, 29, 44))) < 0.01)
+        #expect(TestSupport.isClose(entries[3].timestamp, TestSupport.local(2019, 2, 19, 15, 29, 44)))
     }
 
     @Test func leadingContinuationLineBecomesOwnEntry() async {

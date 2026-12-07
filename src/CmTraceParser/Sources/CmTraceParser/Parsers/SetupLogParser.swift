@@ -37,6 +37,11 @@ public struct SetupLogParser: LogFileParser {
         }
     }
 
+    public func endOfCompleteRecords(in content: String) -> String.Index {
+        // The last record may still get continuation lines
+        content.startOfLastLine(where: { Self.splitHeader($0) != nil }) ?? content.startIndex
+    }
+
     /// Splits `<timestamp> message` into the timestamp text and the message. Only checks the structure.
     private static func splitHeader(_ line: Substring) -> (timestamp: Substring, message: Substring)? {
         guard line.first == "<", let close = line.firstIndex(of: ">") else { return nil }

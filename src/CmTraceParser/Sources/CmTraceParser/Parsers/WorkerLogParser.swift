@@ -33,6 +33,11 @@ public struct WorkerLogParser: LogFileParser {
         }
     }
 
+    public func endOfCompleteRecords(in content: String) -> String.Index {
+        // The last record may still get continuation lines
+        content.startOfLastLine(where: { Self.splitHeader($0) != nil }) ?? content.startIndex
+    }
+
     private typealias Header = (threadId: Int, pid: Int, date: Substring, time: Substring, message: Substring)
 
     /// Splits `[<tid>, PID:<pid>][MM/dd/yyyy HH:mm:ss] :<message>` into its parts. Only checks the structure.

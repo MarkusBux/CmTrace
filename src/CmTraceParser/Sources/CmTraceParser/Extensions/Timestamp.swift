@@ -32,6 +32,11 @@ enum Timestamp {
         return makeDate((year, month + 1, day), t, minuteOffsetToUtc: nil, calendar: calendar)
     }
 
+    /// Builds a date from components in the given calendar's time zone. Out-of-range days roll over into the next month.
+    static func make(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int, millisecond: Int, calendar: Calendar) -> Date? {
+        makeDate((year, month, day), (hour, minute, second, millisecond * 1_000_000), minuteOffsetToUtc: nil, calendar: calendar)
+    }
+
     private static let monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 
     private static func makeDate(_ d: (year: Int, month: Int, day: Int),
